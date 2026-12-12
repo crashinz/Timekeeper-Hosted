@@ -11,7 +11,7 @@ For a working hosted installation, keep the current Discord endpoint and every-m
 
 Each count-up uses the original start date in America/New_York. The dashboard shows a monthly progress bar, time remaining, the best completed run and the number of previous runs. Starting on October 30 means November 30, December 30, January 30, February 28 or 29, then March 30. Announcements are scheduled for 2 PM Eastern. A missed run can catch up until 6 PM Eastern that day. Paused timers do not announce. Changing the elapsed duration leaves the calendar date intact. Starting a new run resets the date.
 
-The first through twelfth months unlock Bronze (1), Silver (2), Gold (3), Platinum (6) and Diamond (12). Every monthly anniversary is announced, including yearly milestones. The 2 PM silent dashboard repost is separate. Achievement alerts keep their normal notifications.
+Badges reflect completed calendar months. Bronze (1), Silver (2), Gold (3), Platinum (4–5) and Diamond (6+). Every monthly anniversary is announced, including yearly milestones. The 2 PM silent dashboard repost is separate. Achievement alerts keep their normal notifications.
 
 ## New commands
 

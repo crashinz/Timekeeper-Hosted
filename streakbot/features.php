@@ -21,7 +21,7 @@ function calendarInfo($t,$n){
 }
 function badge($m){
     return match(true){
-        $m>=12=>'💎 Diamond',$m>=6=>'🏆 Platinum',$m>=3=>'🥇 Gold',
+        $m>=6=>'💎 Diamond',$m>=4=>'🏆 Platinum',$m>=3=>'🥇 Gold',
         $m>=2=>'🥈 Silver',$m>=1=>'🥉 Bronze',default=>'🌱 First month'
     };
 }
@@ -55,7 +55,7 @@ function helpGuide($commands){
     $groups=[[],[]];
     foreach($commands as $c)$groups[(int)isset($c['default_member_permissions'])][]='/'.$c['name'].' — '.$c['description'];
     $s="**Everyone**\n".implode("\n",$groups[0])."\n\n**Manage Server**\n".implode("\n",$groups[1]);
-    $s.="\n\n**Calendar milestones**\nEvery month on the original start date at 2 PM Eastern. Short months use their last day. Bronze at 1 month, Silver at 2, Gold at 3, Platinum at 6 and Diamond at 12. The bar measures progress between anniversaries.";
+    $s.="\n\n**Calendar milestones**\nEvery month on the original start date at 2 PM Eastern. Short months use their last day. Bronze at 1 month, Silver at 2, Gold at 3, Platinum at 4–5 months and Diamond at 6 months and beyond. The bar measures progress between anniversaries.";
     return privateCard($s,'📖 StreakBot · '.count($commands).' commands');
 }
 function backupsList(){

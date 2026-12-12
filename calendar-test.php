@@ -10,6 +10,12 @@ function fixture($date){return ['name'=>'Sample','target'=>stamp($date),'down'=>
 try{
     $t=fixture('2026-10-30 23:18:18');
     $n=stamp('2026-12-12 18:00');
+    foreach([1=>'Bronze',2=>'Silver',3=>'Gold',4=>'Platinum',5=>'Platinum',6=>'Diamond',7=>'Diamond',12=>'Diamond',24=>'Diamond'] as $months=>$tier){
+        $anniversary=milestone(eastern($t['target']),$months)->getTimestamp()*1000;
+        expect(str_contains(timerDetail($t,$anniversary),$tier),'dashboard badge '.$months);
+        $event=notice(score($t,$anniversary-60000),$anniversary);
+        expect(str_contains($event[1]['embeds'][0]['description'],$tier),'announcement badge '.$months);
+    }
     [$m,,$next]=calendarInfo($t,$n);
     expect($m===1&&$next->format('Y-m-d H:i T')==='2026-12-30 14:00 EST','Eastern anniversary');
     foreach([['2026-10-30','2026-11-30',1],['2027-01-30','2027-02-28',1],['2027-01-30','2027-03-30',2],['2028-01-31','2028-02-29',1],['2028-02-29','2029-02-28',12],['2028-01-31','2028-03-31',2]] as [$a,$b,$k]){
