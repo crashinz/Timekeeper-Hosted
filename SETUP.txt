@@ -1,0 +1,28 @@
+StreakBot on PHP hosting | Staged migration
+
+Keep your Desktop Streakbot and the private GitHub copy. Leave the Discord Interactions Endpoint URL empty until step 5. Use the same Discord application so the 16 registered commands and avatar carry over. This build does not change command registrations.
+
+1. Verify the website has HTTPS and PHP 8.1 or newer with sodium, mbstring and curl in both web and CLI PHP. In PHP hosting File Manager open the domain directory that contains public_html. The two folders inside the deployment ZIP must be siblings. Do NOT extract the ZIP inside public_html.
+
+    domain folder
+        public_html/streakbot/index.php    public
+        streakbot/                          private code and data
+
+Only index.php belongs under the website. Keep the private folder outside all web roots. If you can't access the parent folder, stop and check with PHP hosting. Don't overwrite existing files. The site must allow PHP access to this sibling directory.
+
+2. In the private folder copy config.example.php to config.php. Fill in Application ID and Public Key from Discord Developer Portal > General Information, server ID and channel ID from Discord Developer Mode, and the bot token. Leave live false. Never share config.php or put it in GitHub. If you no longer have the token, do not reset it while the desktop bot is still needed. Resetting it invalidates the Windows copy's token and requires running Setup.cmd again.
+
+3. Copy the latest timers.json and dashboard-<channel ID>.json from Desktop/Streakbot directly into the private folder. Do not upload settings.xml or bot.log. Avoid changing streaks during final transfer. Run these PHP scripts once, in order, using the private path in PHP hosting's PHP cron form or the hosting terminal. If using temporary cron jobs, remove each after it finishes.
+    import.php    Imports the two files into state.json only in setup mode when no state exists.
+    check.php     Checks CLI extensions, Discord channel and dashboard ownership without posting.
+If the domain folder is domains/example.com and the PHP cron prefix ends at your account home, use domains/example.com/streakbot/check.php, replacing example.com with the real domain. Verify the actual prefix shown by hPanel.
+
+4. Add a PHP cron job for streakbot/cron.php using the same private path, every minute, every hour, day, month and weekday. Leave live false. The expected output is setup mode. The script checks Eastern time internally and only repins in the 2 PM to 2:04 PM Eastern window. Automatic backups stay in the private backups folder. Discord may send its own pin notice.
+
+5. Plan the switch while you're available to test. Recheck timers and dashboard ID against the desktop copy. If changed, preserve the staged state.json under another name and repeat step 3 with fresh files. Stop Desktop StreakBot and move its startup shortcut out of shell:startup for the test. Keep it for rollback. In Discord Developer Portal > General Information set Interactions Endpoint URL to https://your-domain/streakbot/ including the final slash and save. Discord must accept the signed verification request. This routes commands away from the desktop app. The PHP endpoint accepts verification while live is false. Run /streakhelp and expect a private setup message. Set live to true only after this works.
+
+6. Test /streakhelp, /streak name:Example and /streaks. Check that the original dashboard updates on its next minute. Test another timer before making changes to a real streak. Confirm backups and the 2 PM repin later. The bot may show as offline because the hosted version uses HTTP.
+
+Rollback
+Set live false and disable cron. Clear the Discord Interactions Endpoint URL and save. If hosted data changed, run the private export.php script once with live false. Download desktop-export/timers.json and the dashboard JSON to your PC. Back up the existing matching files before replacing them. Restore the Windows startup shortcut and run Start.cmd once. If the token changed use Setup.cmd first. Never run both schedulers at once.
+
