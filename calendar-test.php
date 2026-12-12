@@ -1,0 +1,91 @@
+<?php
+// Exercise backup restore and command registration only in a temporary directory.
+$dir=sys_get_temp_dir().'/streakbot-'.bin2hex(random_bytes(8));
+mkdir($dir,0700);
+foreach(['cron.php','core.php','storage.php','commands.json','features.php'] as $f)copy(__DIR__.'/streakbot/'.$f,$dir.'/'.$f);
+require $dir.'/cron.php';
+function expect($ok,$label){if(!$ok)throw new Exception($label);}
+function stamp($date){return strtotime($date.' America/New_York')*1000;}
+function fixture($date){return ['name'=>'Sample','target'=>stamp($date),'down'=>false,'history'=>[]];}
+try{
+    $t=fixture('2026-10-30 23:18:18');
+    $n=stamp('2026-12-12 18:00');
+    [$m,,$next]=calendarInfo($t,$n);
+    expect($m===1&&$next->format('Y-m-d H:i T')==='2026-12-30 14:00 EST','Eastern anniversary');
+    foreach([['2026-10-30','2026-11-30',1],['2027-01-30','2027-02-28',1],['2027-01-30','2027-03-30',2],['2028-01-31','2028-02-29',1],['2028-02-29','2029-02-28',12],['2028-01-31','2028-03-31',2]] as [$a,$b,$k]){
+        $start=eastern(stamp($a));
+        expect(milestone($start,$k)->format('Y-m-d H:i')==="$b 14:00",'month clamping '.$b);
+    }
+    [$t,$message]=notice($t,$n);
+    expect(!$message,'no replay after migration');
+    $due=stamp('2026-12-30 14:00');
+    expect(!notice($t,$due-1000),'early');
+    [$updated,$message]=notice($t,$due);
+    expect(str_contains($message['embeds'][0]['description'],'2-month'),'announcement');
+    expect(notice($updated,$due+60000)===null,'duplicate');
+    expect(notice($t,$due,['anniversaries'=>false])[1]===null,'muted');
+    expect(notice($t+['pausedAt'=>$n],$due)===null,'pause');
+    $s=['timers'=>['sample'=>$t],'board'=>['enabled'=>true,'id'=>'current']];
+    $cfg=['app'=>'app','server'=>'server','channel'=>'room','live'=>true];
+    $id=0;
+    $invoke=function($cmd,$opts=[],$confirm=true,$admin=true)use(&$s,$cfg,&$id,$n){
+        $i=['type'=>2,'member'=>['user'=>['id'=>'test'],'permissions'=>$admin?'32':'0'],'guild_id'=>'server','channel_id'=>'room','data'=>['name'=>$cmd,'options'=>[]]];
+        foreach($opts as $k=>$v)$i['data']['options'][]=['name'=>$k,'value'=>$v];
+        $out=respond($s,$i,$cfg,$n);
+        if($confirm&&isset($out['data']['components'])){
+            $i['type']=3;
+            $i['data']=['custom_id'=>$out['data']['components'][0]['components'][0]['custom_id']];
+            return respond($s,$i,$cfg,$n+1);
+        }
+        return $out;
+    };
+    $name=['name'=>'Sample'];
+    $invoke('streakemoji',$name+['emoji'=>'🔒']);
+    expect($s['timers']['sample']['emoji']==='🔒','emoji');
+    $invoke('addtime',$name+['hours'=>1]);
+    expect($s['timers']['sample']['target']===$t['target']-3600000,'add hour');
+    $invoke('subtracttime',$name+['minutes'=>60]);
+    expect($s['timers']['sample']['target']===$t['target'],'subtract hour');
+    $saved=$s;
+    snapshot($s,true);
+    $invoke('stopstreak',$name);
+    $invoke('streaknotes',$name+['note'=>'=1+1']);
+    $csv=$invoke('exportstreaks');
+    expect(str_contains($csv['csv'],"'=1+1"),'CSV');
+    expect(!isset($invoke('exportstreaks',[],true,false)['csv']),'CSV permissions');
+    $invoke('setstreak',$name+['direction'=>'up']);
+    expect($s['timers']['sample']['emoji']==='🔒','emoji persisted');
+    expect(str_contains($invoke('streakcompare',$name)['data']['embeds'][0]['description'],'shorter'),'comparison');
+    expect($invoke('streaklog')['data']['flags']===64,'private log');
+    expect($invoke('streakhealth')['data']['flags']===64,'private health');
+    $invoke('streaksettings',['compact'=>true,'anniversaries'=>false]);
+    $s['board']['id']='different';
+    $invoke('streakrestore',['backup'=>array_key_first(backupsList())]);
+    expect($s['timers']===$saved['timers']&&$s['board']['id']==='different'&&preferences($s)['compact'],'restore');
+    expect(units(helpGuide(configCommands())['data']['embeds'][0]['description'])<4096,'help limit');
+    expect(units(boardPayload(array_fill(0,20,$t),$n)['embeds'][0]['description'])<4096,'dashboard limit');
+    $recorded=[];
+    $mock=function($method,$route,$data=null)use(&$recorded){
+        if($method==='GET')return $recorded;
+        expect($method==='POST'&&$route==='/applications/app/guilds/server/commands','guild scope');
+        $recorded[]=$data;return $data;
+    };
+    syncCommands($cfg,$mock);syncCommands($cfg,$mock);
+    expect(count($recorded)===10,'register once');
+    foreach(configCommands() as $cmd){
+        $optional=false;
+        foreach($cmd['options'] as $option){
+            if(empty($option['required']))$optional=true;
+            elseif($optional)throw new Exception('bad option order');
+        }
+    }
+    atomic($dir.'/state.json',$saved);
+    tick(fn($method,$path,$body)=>['id'=>'current'],$n);
+    expect(decodeFile($dir.'/state.json')['lastTick']===$n,'health heartbeat');
+    echo "Calendar, dashboard, commands, registration and restore tests passed.\n";
+}finally{
+    foreach(glob($dir.'/backups/*.json') as $file)unlink($file);
+    if(is_dir($dir.'/backups'))rmdir($dir.'/backups');
+    foreach(glob($dir.'/*') as $file)unlink($file);
+    rmdir($dir);
+}

@@ -1,0 +1,134 @@
+<?php
+// All month boundaries are computed from the first day of the target month.
+// Adding a month directly to January 31 would skip February.
+function eastern($ms){
+    return (new DateTimeImmutable('@'.intdiv($ms,1000)))->setTimezone(new DateTimeZone('America/New_York'));
+}
+function milestone($start,$months){
+    $first=$start->modify('first day of this month')->modify("+$months months");
+    return $first->setDate((int)$first->format('Y'),(int)$first->format('m'),
+        min((int)$start->format('j'),(int)$first->format('t')))->setTime(14,0);
+}
+function calendarInfo($t,$n){
+    $start=eastern($t['started']??$t['target']);
+    $now=eastern($t['pausedAt']??$n);
+    $m=max(0,12*($now->format('Y')-$start->format('Y'))+$now->format('n')-$start->format('n'));
+    if($m&&$now<milestone($start,$m))$m--;
+    $last=$m?milestone($start,$m):$start;
+    $next=milestone($start,$m+1);
+    $pct=max(0,min(99,(int)floor(100*($now->getTimestamp()-$last->getTimestamp())/($next->getTimestamp()-$last->getTimestamp()))));
+    return [$m,$last,$next,$pct];
+}
+function badge($m){
+    return match(true){
+        $m>=12=>'💎 Diamond',$m>=6=>'🏆 Platinum',$m>=3=>'🥇 Gold',
+        $m>=2=>'🥈 Silver',$m>=1=>'🥉 Bronze',default=>'🌱 First month'
+    };
+}
+function monthsText($m){return $m.' month'.($m===1?'':'s');}
+function timerDetail($t,$n){
+    $paused=isset($t['pausedAt']); $down=$t['down'];
+    $icon=$t['emoji']??($down?'⏳':'🔥');
+    $heading='### '.$icon.'  '.label($t).'  ·  '.($paused?'Paused':($down?'Countdown':'Active'));
+    $lines=[$heading,'**'.duration(amount($t,$n),$down).'** '.($down?'remaining':'elapsed')];
+    if($down){
+        if(!$paused)$lines[]='Finishes '.when($t['target']);
+    }else{
+        [$m,$last,$next,$pct]=calendarInfo($t,$n);
+        $lines[]=badge($m).'  ·  Started '.eastern($t['started']??$t['target'])->format('M j, Y').' ET';
+        if(!$paused){
+            $filled=intdiv($pct,10);
+            $lines[]='Next anniversary · **'.monthsText($m+1).'** on **'.$next->format('M j, Y').'** at 2 PM ET';
+            $lines[]='⏳ '.duration($next->getTimestamp()*1000-$n,true).' until the milestone';
+            $lines[]=str_repeat('🟩',$filled).str_repeat('⬜',10-$filled).'  '.$pct.'% of this month';
+        }
+        $best=recordMs($t);
+        $lines[]='🏅 Best completed · '.($best===null?'—':duration($best)).'  ·  Past runs · '.count($t['history']??[]);
+    }
+    return implode("\n",$lines);
+}
+function units($s){return intdiv(strlen(mb_convert_encoding($s,'UTF-16LE','UTF-8')),2);}
+function privateCard($s,$title){
+    $out=card($s,$title); $out['data']['flags']=64; return $out;
+}
+function helpGuide($commands){
+    $groups=[[],[]];
+    foreach($commands as $c)$groups[(int)isset($c['default_member_permissions'])][]='/'.$c['name'].' — '.$c['description'];
+    $s="**Everyone**\n".implode("\n",$groups[0])."\n\n**Manage Server**\n".implode("\n",$groups[1]);
+    $s.="\n\n**Calendar milestones**\nEvery month on the original start date at 2 PM Eastern. Short months use their last day. Bronze at 1 month, Silver at 2, Gold at 3, Platinum at 6 and Diamond at 12. The bar measures progress between anniversaries.";
+    return privateCard($s,'📖 StreakBot · '.count($commands).' commands');
+}
+function backupsList(){
+    $out=[];
+    foreach(glob(__DIR__.'/backups/*.json')?:[] as $file){
+        if(!preg_match('/^(daily-\d{4}-\d{2}-\d{2}|change-\d{13}-[a-f0-9]+)\.json$/D',basename($file)))continue;
+        $out[basename($file)]=filemtime($file);
+    }
+    arsort($out);return $out;
+}
+function backupLabel($file,$ts){return (str_starts_with($file,'daily-')?'Daily':'Before change').' · '.eastern(1000*$ts)->format('M j, Y g:i:s A T');}
+function preferences($s){return ($s['preferences']??[])+['anniversaries'=>true,'records'=>true,'compact'=>false];}
+function healthReport($s,$n){
+    $last=$s['lastTick']??0; $files=backupsList();
+    $b=$s['board'];
+    $status=!$last?'Waiting for first run':($n-$last>180000?'⚠️ Over three minutes behind':'✅ On schedule');
+    $lastBackup=$files?max($files)*1000:0;
+    $board=!empty($b['missing'])?'Missing · use /dashboard':($b['enabled']?'Enabled':'Off');
+    $report=$status."\nLast successful minute job · ".($last?when($last):'—')."\nDashboard · ".$board;
+    $report.="\nHosted snapshots · ".count($files)."\nLatest backup · ".($lastBackup?when($lastBackup):'None');
+    if($n-$lastBackup>DAY+3600000)$report.="\n⚠️ Check daily backups.";
+    return privateCard($report,'🩺 Streak health');
+}
+function safeText($s){return chr(96).str_replace(chr(96),"'",$s).chr(96);}
+function csvText($s){return preg_match('/^[\s\p{C}]*[=+@-]/u',$s)?"'".$s:$s;}
+function historyExport($timers,$key){
+    $fp=fopen('php://temp','w+');
+    fwrite($fp,"\xEF\xBB\xBF");
+    fputcsv($fp,['Streak','Run','Ended (Eastern)','Seconds','Duration','Note'],',','"','');
+    $count=0;
+    foreach($timers as $k=>$v){
+        if($key!==''&&(string)$k!==$key)continue;
+        foreach($v['history']??[] as $j=>$r){
+            fputcsv($fp,[csvText($v['name']),$j+1,eastern($r['end'])->format('Y-m-d H:i:s T'),intdiv($r['ms'],1000),duration($r['ms']),csvText($r['note']??'')],',','"','');
+            $count++;
+        }
+    }
+    if(!$count)return quiet('No completed runs to export.');
+    if(ftell($fp)>8000000)return quiet('Select a single streak to reduce the export size.');
+    rewind($fp);
+    $out=quiet("$count completed runs · Eastern time");
+    $out['csv']=stream_get_contents($fp);fclose($fp);
+    return $out;
+}
+function compareRuns($t,$run,$n){
+    $rows=$t['history']??[]; $live=active($t,$n)&&!$t['down'];
+    if(!$rows||(!$live&&count($rows)<2))return quiet('Save a previous count-up to compare against.');
+    $ms=$live?amount($t,$n):$rows[0]['ms'];
+    $lines=[label($t).' · '.($live?'Current':'Last completed').' **'.duration($ms).'**'];
+    $ids=$run!==null?[$run-1]:array_slice(array_keys($rows),$live?0:1,5);
+    foreach($ids as $j){
+        if(!isset($rows[$j])||(!$live&&$j===0))return quiet('Choose a different past run from /streakhistory.');
+        $r=$rows[$j];$delta=intdiv($ms,1000)-intdiv($r['ms'],1000);
+        $lines[]='#'.($j+1).' · '.resultLine($r)."\n".($delta===0?'Tied':duration(abs($delta)*1000).($delta>0?' longer':' shorter'));
+    }
+    return card(implode("\n\n",$lines),'📊 Run comparison');
+}
+function logChange(&$s,$user,$cmd,$name,$n){
+    $s['activity'][]=['user'=>$user,'cmd'=>$cmd,'name'=>$name,'at'=>$n];
+    $s['activity']=array_slice($s['activity'],-200);
+}
+function restoreTimerData(&$state,$file,$confirmed,$ask,$n){
+    $files=backupsList();
+    if(!$file){
+        $labels=[];
+        foreach(array_slice($files,0,10,true) as $f=>$ts)$labels[]=backupLabel($f,$ts);
+        return quiet($labels?"Select a backup using the backup option.\n".implode("\n",$labels):'No backups available.');
+    }
+    if(!isset($files[$file]))return quiet('Choose a current backup from the suggestions.');
+    $saved=decodeFile(__DIR__.'/backups/'.$file);
+    if(!is_array($saved['timers']??null))return quiet('This backup cannot be read.');
+    if(!$confirmed)return $ask('Replace ALL timers and history with '.count($saved['timers']).' timers from '.backupLabel($file,$files[$file]).'? The current dashboard and settings stay in place.');
+    $state['timers']=$saved['timers'];
+    $state['pending']=[];
+    return quiet('Restored timers and history. Check /streaks.');
+}

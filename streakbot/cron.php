@@ -2,7 +2,10 @@
 if(PHP_SAPI!=='cli')exit;
 require_once __DIR__.'/storage.php';
 function api($cfg,$method,$suffix,$body=null){
-    $curl=curl_init('https://discord.com/api/v10/channels/'.$cfg['channel'].$suffix);
+    return discordRequest($cfg,$method,'/channels/'.$cfg['channel'].$suffix,$body);
+}
+function discordRequest($cfg,$method,$route,$body=null){
+    $curl=curl_init('https://discord.com/api/v10'.$route);
     curl_setopt_array($curl,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>8,CURLOPT_CONNECTTIMEOUT=>4,
         CURLOPT_CUSTOMREQUEST=>$method,CURLOPT_HTTPHEADER=>['Authorization: Bot '.$cfg['token'],'Content-Type: application/json']]);
     if($body!==null)curl_setopt($curl,CURLOPT_POSTFIELDS,json_encode($body,JSON_THROW_ON_ERROR));
@@ -12,27 +15,60 @@ function api($cfg,$method,$suffix,$body=null){
     if($code<200||$code>=300)throw new Exception("Discord HTTP $code",($r['code']??$code));
     return $r;
 }
-function notice($t,$n){
+function syncCommands($cfg,$request){
+    // Only upsert this release's additions. Existing guild commands stay intact.
+    $new=array_slice(configCommands(),16,null,true);
+    if(count($new)!==10)throw new Exception('Finish uploading commands.json');
+    $hash=versionOf([$cfg['app'],$cfg['server'],$new]);
+    $file=__DIR__.'/registered.json';
+    $done=is_file($file)?decodeFile($file):[];
+    if(($done['release']??'')===$hash)return;
+    $route='/applications/'.$cfg['app'].'/guilds/'.$cfg['server'].'/commands';
+    $registered=array_column($request('GET',$route),'name');
+    foreach($new as $name=>$cmd){
+        if(($done['done'][$name]??'')===versionOf($cmd)&&in_array($name,$registered,true))continue;
+        $created=$request('POST',$route,$cmd);
+        if(($created['name']??'')!==$name)throw new Exception('Registration failed for '.$name);
+        $done['done'][$name]=versionOf($cmd);
+        atomic($file,$done);
+    }
+    $registered=array_column($request('GET',$route),'name');
+    if(array_diff(array_keys($new),$registered))throw new Exception('Incomplete command registration');
+    $done['release']=$hash;
+    atomic($file,$done);
+}
+function notice($t,$n,$prefs=[]){
     if(!empty($t['removed'])||isset($t['ended'])||isset($t['pausedAt']))return null;
     if($t['down']){
         if($t['target']>$n||!empty($t['notified']))return null;
         $t['notified']=true;
         return [$t,view(statusLine($t,$n),'⏰ Countdown complete',0x7385ff)];
     }
-    $next=score($t,$n); $lines=[];
-    if(!isset($t['day']))return [$next,null];
-    foreach([7,30,60,100,180,365,500,730,1000] as $day)if($t['day']<$day&&$next['day']>=$day)$lines[]="🎉 $day days!";
-    if(empty($t['beat'])&&$next['beat'])$lines[]='🏆 New personal best!';
-    if(!$lines)return null;
-    return [$next,view(statusLine($t,$n)."\n".implode("\n",$lines),'🔥 Streak achievement',0xffaa33)];
+    [$m,$last]=calendarInfo($t,$n);
+    $next=score($t,$n);$lines=[];$now=eastern($n);
+    // A new release never replays old milestones. Limit catch-up to the same afternoon.
+    $today=$now->format('Y-m-d')===$last->format('Y-m-d')&&(int)$now->format('H')<18;
+    if($m>0&&($t['announcedMonth']??0)<$m&&$today&&($prefs['anniversaries']??true)){
+        $lines[]='🎉 Happy '.($m%12===0?intdiv($m,12).'-year':$m.'-month').' anniversary! · '.$last->format('M j, Y').' ET';
+        $lines[]=badge($m).' · '.monthsText($m).' complete';
+    }
+    if(empty($t['beat'])&&$next['beat']&&($prefs['records']??true))$lines[]='🏆 New personal best!';
+    if(!$lines&&$next===$t)return null;
+    return [$next,$lines?view(($t['emoji']??'🔥').' '.statusLine($t,$n)."\n\n".implode("\n",$lines),'Streak celebration',0xffaa33):null];
 }
-function boardPayload($timers,$n){
+function boardPayload($timers,$n,$compact=false){
     $rows=[];
-    foreach($timers as $t)if(active($t,$n))$rows[]=(isset($t['pausedAt'])?'⏸️ ':($t['down']?'⏳ ':'🟢 ')).statusLine($t,$n);
-    natcasesort($rows);
-    $s=$rows?implode("\n\n",array_slice($rows,0,12)):'No active timers yet.';
-    if(count($rows)>12)$s.="\nMore timers in /streaks";
-    return view($s."\n\nUpdated <t:".intdiv($n,1000).':R> · Every minute · /streak for details','🔥 Live timers');
+    foreach($timers as $k=>$t)if(active($t,$n))$rows[$k]=$t;
+    ksort($rows,SORT_NATURAL|SORT_FLAG_CASE);
+    $s='';$count=0;
+    foreach($rows as $t){
+        $line=$compact?($t['emoji']??($t['down']?'⏳':'🔥')).' '.statusLine($t,$n):timerDetail($t,$n);
+        if($count>=12||units($s)+units($line)>3900)break;
+        $s.=($count?"\n\n":'').$line;$count++;
+    }
+    if(!$rows)$s='No active timers yet.';
+    if(count($rows)>$count)$s.="\n+".(count($rows)-$count).' more · /streaks';
+    return view($s."\n\nUpdated <t:".intdiv($n,1000).':R> · Every minute · /streakhelp','Live timers',0x20c8a6);
 }
 function dashboard($b,$msg,$request,$save,$n){
     $id=$b['id']??null;
@@ -77,7 +113,7 @@ function tick($request,$n){
     $state=transaction(fn($s)=>$s);
     snapshot($state,true);
     foreach($state['timers'] as $k=>$t){
-        $event=notice($t,$n);
+        $event=notice($t,$n,preferences($state));
         if(!$event)continue;
         [$next,$message]=$event;
         if($message)$request('POST','/messages',$message+['nonce'=>substr(versionOf([$k,$next]),0,24),'enforce_nonce'=>true]);
@@ -88,7 +124,8 @@ function tick($request,$n){
         $enabled=$s['board']['enabled'];$s['board']=$board;$s['board']['enabled']=!empty($board['missing'])?false:$enabled;
         if(!$board['enabled']&&!isset($board['id'])&&isset($s['board']['day']))unset($s['board']['day']);
     });};
-    dashboard($state['board'],boardPayload($state['timers'],$n),$request,$save,$n);
+    dashboard($state['board'],boardPayload($state['timers'],$n,preferences($state)['compact']),$request,$save,$n);
+    transaction(function(&$s)use($n){$s['lastTick']=$n;});
 }
 if(realpath($_SERVER['SCRIPT_FILENAME'])===__FILE__){
     $lock=fopen(__DIR__.'/cron.lock','c');
@@ -96,6 +133,5 @@ if(realpath($_SERVER['SCRIPT_FILENAME'])===__FILE__){
     $cfg=config();
     if(!$cfg['live'])exit("Setup mode. No Discord changes.\n");
     tick(fn($method,$path,$body=null)=>api($cfg,$method,$path,$body),nowms());
+    syncCommands($cfg,fn($method,$route,$body=null)=>discordRequest($cfg,$method,$route,$body));
 }
-
-

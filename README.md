@@ -1,5 +1,7 @@
 # StreakBot for PHP hosting
 
+See [Monthly anniversaries update](UPGRADE.md) for the 26 commands, deployment order and backup instructions.
+
 This PHP edition handles Discord slash commands over HTTPS. A once-per-minute cron job updates the dashboard, sends alerts, and backs up timers. The daily dashboard check runs at 2 PM Eastern and accounts for daylight saving time.
 
 ## Restore an existing installation
@@ -17,6 +19,7 @@ Use PHP 8.1 or later with cURL, Sodium and mbstring enabled. Run these tests loc
 
 ```sh
 php test.php
+php calendar-test.php
 php http-test.php
 ```
 

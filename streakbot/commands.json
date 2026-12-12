@@ -347,5 +347,247 @@
     "description": "Remove a timer, saving any current count-up and keeping its history",
     "default_member_permissions": "32",
     "type": 1
+  },
+  {
+    "name": "streakcompare",
+    "description": "Compare this run with previous attempts",
+    "options": [
+      {
+        "autocomplete": true,
+        "type": 3,
+        "name": "name",
+        "description": "Streak name",
+        "required": true,
+        "max_length": 60
+      },
+      {
+        "type": 4,
+        "name": "run",
+        "description": "Run number from /streakhistory",
+        "min_value": 1
+      }
+    ],
+    "type": 1
+  },
+  {
+    "name": "streakhealth",
+    "description": "Check scheduler, dashboard and backups",
+    "options": [],
+    "type": 1,
+    "default_member_permissions": "32"
+  },
+  {
+    "name": "exportstreaks",
+    "description": "Download completed runs and notes as a private CSV",
+    "options": [
+      {
+        "autocomplete": true,
+        "type": 3,
+        "name": "name",
+        "description": "Streak name",
+        "required": false,
+        "max_length": 60
+      }
+    ],
+    "type": 1,
+    "default_member_permissions": "32"
+  },
+  {
+    "name": "addtime",
+    "description": "Add time to elapsed or remaining time",
+    "options": [
+      {
+        "autocomplete": true,
+        "type": 3,
+        "name": "name",
+        "description": "Streak name",
+        "required": true,
+        "max_length": 60
+      },
+      {
+        "max_value": 36500,
+        "min_value": 0,
+        "type": 4,
+        "name": "days",
+        "description": "Amount in days (0 to 36500)",
+        "required": false
+      },
+      {
+        "max_value": 23,
+        "min_value": 0,
+        "type": 4,
+        "name": "hours",
+        "description": "Amount in hours (0 to 23)",
+        "required": false
+      },
+      {
+        "max_value": 59,
+        "min_value": 0,
+        "type": 4,
+        "name": "minutes",
+        "description": "Amount in minutes (0 to 59)",
+        "required": false
+      },
+      {
+        "max_value": 59,
+        "min_value": 0,
+        "type": 4,
+        "name": "seconds",
+        "description": "Amount in seconds (0 to 59)",
+        "required": false
+      }
+    ],
+    "type": 1,
+    "default_member_permissions": "32"
+  },
+  {
+    "name": "subtracttime",
+    "description": "Subtract time from elapsed or remaining time",
+    "options": [
+      {
+        "autocomplete": true,
+        "type": 3,
+        "name": "name",
+        "description": "Streak name",
+        "required": true,
+        "max_length": 60
+      },
+      {
+        "max_value": 36500,
+        "min_value": 0,
+        "type": 4,
+        "name": "days",
+        "description": "Amount in days (0 to 36500)",
+        "required": false
+      },
+      {
+        "max_value": 23,
+        "min_value": 0,
+        "type": 4,
+        "name": "hours",
+        "description": "Amount in hours (0 to 23)",
+        "required": false
+      },
+      {
+        "max_value": 59,
+        "min_value": 0,
+        "type": 4,
+        "name": "minutes",
+        "description": "Amount in minutes (0 to 59)",
+        "required": false
+      },
+      {
+        "max_value": 59,
+        "min_value": 0,
+        "type": 4,
+        "name": "seconds",
+        "description": "Amount in seconds (0 to 59)",
+        "required": false
+      }
+    ],
+    "type": 1,
+    "default_member_permissions": "32"
+  },
+  {
+    "name": "streaknotes",
+    "description": "Read or edit a completed run’s note",
+    "options": [
+      {
+        "autocomplete": true,
+        "type": 3,
+        "name": "name",
+        "description": "Streak name",
+        "required": true,
+        "max_length": 60
+      },
+      {
+        "type": 4,
+        "name": "run",
+        "description": "Run number from /streakhistory",
+        "min_value": 1
+      },
+      {
+        "type": 3,
+        "name": "note",
+        "description": "Omit to read, or enter clear to remove the note",
+        "max_length": 150
+      }
+    ],
+    "type": 1,
+    "default_member_permissions": "32"
+  },
+  {
+    "name": "streakrestore",
+    "description": "Choose a hosted backup to restore timers and history",
+    "options": [
+      {
+        "type": 3,
+        "name": "backup",
+        "description": "Choose a snapshot, or omit to list recent ones",
+        "autocomplete": true
+      }
+    ],
+    "type": 1,
+    "default_member_permissions": "32"
+  },
+  {
+    "name": "streaksettings",
+    "description": "View or change monthly alerts, record alerts and dashboard detail",
+    "options": [
+      {
+        "type": 5,
+        "name": "anniversaries",
+        "description": "Announce each monthly anniversary"
+      },
+      {
+        "type": 5,
+        "name": "records",
+        "description": "Announce personal bests"
+      },
+      {
+        "type": 5,
+        "name": "compact",
+        "description": "Use compact dashboard rows"
+      }
+    ],
+    "type": 1,
+    "default_member_permissions": "32"
+  },
+  {
+    "name": "streaklog",
+    "description": "See who changed a timer and when",
+    "options": [
+      {
+        "type": 4,
+        "name": "page",
+        "description": "Page number",
+        "min_value": 1
+      }
+    ],
+    "type": 1,
+    "default_member_permissions": "32"
+  },
+  {
+    "name": "streakemoji",
+    "description": "Choose an emoji for this streak",
+    "options": [
+      {
+        "autocomplete": true,
+        "type": 3,
+        "name": "name",
+        "description": "Streak name",
+        "required": true,
+        "max_length": 60
+      },
+      {
+        "type": 3,
+        "name": "emoji",
+        "description": "One emoji or reset for the default icon",
+        "required": true,
+        "max_length": 64
+      }
+    ],
+    "type": 1,
+    "default_member_permissions": "32"
   }
 ]

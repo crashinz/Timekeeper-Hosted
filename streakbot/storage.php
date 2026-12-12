@@ -40,7 +40,7 @@ function interaction($i,$cfg){
     if($i['application_id']!==$cfg['app'])throw new Exception('Unexpected application');
     if($i['type']===1)return ['type'=>1];
     if(!$cfg['live'])return $i['type']===4?['type'=>8,'data'=>['choices'=>[]]]:quiet('StreakBot is in setup mode.');
-    return transaction(function(&$s)use($i,$cfg){
+    $response=transaction(function(&$s)use($i,$cfg){
         $n=nowms();$id=$i['id'];
         foreach($s['seen']??[] as $k=>$until)if($until<$n)unset($s['seen'][$k]);
         if(isset($s['seen'][$id]))return quiet('Already handled.');
@@ -52,4 +52,18 @@ function interaction($i,$cfg){
         }
         return $out;
     });
+    if(!isset($response['csv']))return $response;
+    // The callback API accepts multipart attachments. Keep all bytes in memory.
+    $csv=$response['csv'];unset($response['csv']);
+    $response['data']['attachments']=[['id'=>0,'filename'=>'streaks.csv']];
+    $payload=['payload_json'=>json_encode($response,JSON_THROW_ON_ERROR),
+        'files[0]'=>new CURLStringFile($csv,'streaks.csv','text/csv')];
+    $url='https://discord.com/api/v10/interactions/'.rawurlencode($i['id']).'/'.rawurlencode($i['token']).'/callback';
+    $ch=curl_init($url);
+    curl_setopt_array($ch,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_POSTFIELDS=>$payload,CURLOPT_TIMEOUT_MS=>2300,CURLOPT_CONNECTTIMEOUT_MS=>1300]);
+    curl_exec($ch);
+    $code=curl_getinfo($ch,CURLINFO_RESPONSE_CODE);
+    if($code<200||$code>=300)return quiet('CSV delivery failed. Check Attach Files permission or try one streak.');
+    http_response_code(202);
+    exit;
 }
