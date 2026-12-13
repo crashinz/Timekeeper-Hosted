@@ -70,6 +70,13 @@ try{
     expect($s['timers']===$saved['timers']&&$s['board']['id']==='different'&&preferences($s)['compact'],'restore');
     expect(units(helpGuide(configCommands())['data']['embeds'][0]['description'])<4096,'help limit');
     expect(units(boardPayload(array_fill(0,20,$t),$n)['embeds'][0]['description'])<4096,'dashboard limit');
+    foreach([true,false] as $compact){
+        foreach([[],[$t],array_fill(0,24,$t)] as $rows){
+            $text=boardPayload($rows,$n,$compact)['embeds'][0]['description'];
+            expect(substr_count($text,'/streakhelp')===1&&str_ends_with($text,'*Only you can see the help menu.*'),'dashboard help hint');
+            expect(units($text)<=4096,'dashboard with help within limit');
+        }
+    }
     $recorded=[];
     $mock=function($method,$route,$data=null)use(&$recorded){
         if($method==='GET')return $recorded;

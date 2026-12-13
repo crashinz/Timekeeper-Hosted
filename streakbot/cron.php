@@ -63,12 +63,14 @@ function boardPayload($timers,$n,$compact=false){
     $s='';$count=0;
     foreach($rows as $t){
         $line=$compact?($t['emoji']??($t['down']?'⏳':'🔥')).' '.statusLine($t,$n):timerDetail($t,$n);
-        if($count>=12||units($s)+units($line)>3900)break;
+        if($count>=12||units($s)+units($line)>3850)break;
         $s.=($count?"\n\n":'').$line;$count++;
     }
     if(!$rows)$s='No active timers yet.';
     if(count($rows)>$count)$s.="\n+".(count($rows)-$count).' more · /streaks';
-    return view($s."\n\nUpdated <t:".intdiv($n,1000).':R> · Every minute · /streakhelp','Live timers',0x20c8a6);
+    $s.="\n\nUpdated <t:".intdiv($n,1000).":R> · Refreshes every minute";
+    $s.="\n\n💡 **Type `/streakhelp` to view all available commands.**\n*Only you can see the help menu.*";
+    return view($s,'Live timers',0x20c8a6);
 }
 function dashboard($b,$msg,$request,$save,$n){
     $id=$b['id']??null;
