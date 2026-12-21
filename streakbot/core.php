@@ -15,7 +15,7 @@ function duration($ms,$down=false){
 function recordMs($t){return empty($t['history'])?null:max(array_column($t['history'],'ms'));}
 function score($t,$n){
     $ms=amount($t,$n); $r=recordMs($t);
-    if(!$t['down'])$t['announcedMonth']=calendarInfo($t,$n)[0];
+    if(!$t['down'])$t['announcedMonth']=calendarInfo($t,$n,true)[0];
     $t['beat']=$r!==null && $ms>=$r+1000;
     return $t;
 }
@@ -132,7 +132,7 @@ function executeCommand(&$state,$i,$cfg,$n){
         $prefs=preferences($state);
         foreach($prefs as $k=>$v)if(isset($o[$k]))$prefs[$k]=(bool)$o[$k];
         if($o)$state['preferences']=$prefs;
-        $lines=['Monthly anniversaries at 2 PM Eastern'];
+        $lines=['Monthly anniversaries follow the original start time. Notifications are scheduled for 2 PM Eastern.'];
         foreach($prefs as $k=>$v)$lines[]=ucfirst($k).' · '.($v?'On':'Off');
         return quiet(implode("\n",$lines));
     }
@@ -217,7 +217,7 @@ function executeCommand(&$state,$i,$cfg,$n){
     if(in_array($cmd,['streak','streakstats','streakrecord'],true)){
         if($cmd==='streak'&&!empty($t['removed']))return quiet('Timer removed. Try /streakhistory.');
         if($cmd==='streak'&&active($t,$n)){
-            $detail=timerDetail($t,$n);
+            $detail=timerDetail($t,$n,preferences($state)['anniversaries']);
             if(!$t['down']&&$h){
                 $gap=recordMs($t)+1000-amount($t,$n);
                 $detail.=$gap>0?"\nTo beat the record · ".duration($gap,true):"\n🏆 New personal best!";

@@ -2,20 +2,21 @@
 // All month boundaries are computed from the first day of the target month.
 // Adding a month directly to January 31 would skip February.
 function eastern($ms){
-    return (new DateTimeImmutable('@'.intdiv($ms,1000)))->setTimezone(new DateTimeZone('America/New_York'));
+    return (new DateTimeImmutable('@'.intdiv($ms,1000)))->modify(($ms%1000).' milliseconds')->setTimezone(new DateTimeZone('America/New_York'));
 }
-function milestone($start,$months){
+function milestone($start,$months,$notification=false){
     $first=$start->modify('first day of this month')->modify("+$months months");
-    return $first->setDate((int)$first->format('Y'),(int)$first->format('m'),
-        min((int)$start->format('j'),(int)$first->format('t')))->setTime(14,0);
+    $date=$first->setDate((int)$first->format('Y'),(int)$first->format('m'),
+        min((int)$start->format('j'),(int)$first->format('t')));
+    return $notification?$date->setTime(14,0):$date;
 }
-function calendarInfo($t,$n){
+function calendarInfo($t,$n,$notification=false){
     $start=eastern($t['started']??$t['target']);
     $now=eastern($t['pausedAt']??$n);
     $m=max(0,12*($now->format('Y')-$start->format('Y'))+$now->format('n')-$start->format('n'));
-    if($m&&$now<milestone($start,$m))$m--;
-    $last=$m?milestone($start,$m):$start;
-    $next=milestone($start,$m+1);
+    if($m&&$now<milestone($start,$m,$notification))$m--;
+    $last=$m?milestone($start,$m,$notification):$start;
+    $next=milestone($start,$m+1,$notification);
     $pct=max(0,min(99,(int)floor(100*($now->getTimestamp()-$last->getTimestamp())/($next->getTimestamp()-$last->getTimestamp()))));
     return [$m,$last,$next,$pct];
 }
@@ -26,7 +27,7 @@ function badge($m){
     };
 }
 function monthsText($m){return $m.' month'.($m===1?'':'s');}
-function timerDetail($t,$n){
+function timerDetail($t,$n,$alerts=true){
     $paused=isset($t['pausedAt']); $down=$t['down'];
     $icon=$t['emoji']??($down?'⏳':'🔥');
     $heading='### '.$icon.'  '.label($t).'  ·  '.($paused?'Paused':($down?'Countdown':'Active'));
@@ -38,8 +39,9 @@ function timerDetail($t,$n){
         $lines[]=badge($m).'  ·  Started '.eastern($t['started']??$t['target'])->format('M j, Y').' ET';
         if(!$paused){
             $filled=intdiv($pct,10);
-            $lines[]='Next anniversary · **'.monthsText($m+1).'** on **'.$next->format('M j, Y').'** at 2 PM ET';
-            $lines[]='⏳ '.duration($next->getTimestamp()*1000-$n,true).' until the milestone';
+            $lines[]='Next anniversary · **'.monthsText($m+1).'** on **'.$next->format('M j, Y').'** at **'.$next->format('g:i A').' ET**';
+            $lines[]=$alerts?'🔔 Anniversary notifications · 2 PM ET on the anniversary date':'🔕 Anniversary notifications off';
+            $lines[]='⏳ '.duration((int)$next->format('Uv')-$n,true).' until the milestone';
             $lines[]=str_repeat('🟩',$filled).str_repeat('⬜',10-$filled).'  '.$pct.'% of this month';
         }
         $best=recordMs($t);
@@ -55,7 +57,7 @@ function helpGuide($commands){
     $groups=[[],[]];
     foreach($commands as $c)$groups[(int)isset($c['default_member_permissions'])][]='/'.$c['name'].' — '.$c['description'];
     $s="**Everyone**\n".implode("\n",$groups[0])."\n\n**Manage Server**\n".implode("\n",$groups[1]);
-    $s.="\n\n**Calendar milestones**\nEvery month on the original start date at 2 PM Eastern. Short months use their last day. Bronze at 1 month, Silver at 2, Gold at 3, Platinum at 4–5 months and Diamond at 6 months and beyond. The bar measures progress between anniversaries.";
+    $s.="\n\n**Calendar milestones**\nAnniversaries follow the original start date and time in Eastern time. Notifications go out at 2 PM Eastern on that date. Short months use their last day. Bronze at 1 month, Silver at 2, Gold at 3, Platinum at 4–5 months and Diamond at 6 months and beyond. The bar measures progress between anniversaries.";
     return privateCard($s,'📖 StreakBot · '.count($commands).' commands');
 }
 function backupsList(){

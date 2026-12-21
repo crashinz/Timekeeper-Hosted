@@ -44,25 +44,29 @@ function notice($t,$n,$prefs=[]){
         $t['notified']=true;
         return [$t,view(statusLine($t,$n),'⏰ Countdown complete',0x7385ff)];
     }
-    [$m,$last]=calendarInfo($t,$n);
+    [$m,$last]=calendarInfo($t,$n,true);
     $next=score($t,$n);$lines=[];$now=eastern($n);
     // A new release never replays old milestones. Limit catch-up to the same afternoon.
     $today=$now->format('Y-m-d')===$last->format('Y-m-d')&&(int)$now->format('H')<18;
     if($m>0&&($t['announcedMonth']??0)<$m&&$today&&($prefs['anniversaries']??true)){
-        $lines[]='🎉 Happy '.($m%12===0?intdiv($m,12).'-year':$m.'-month').' anniversary! · '.$last->format('M j, Y').' ET';
-        $lines[]=badge($m).' · '.monthsText($m).' complete';
+        $actual=milestone(eastern($t['started']??$t['target']),$m);
+        $early=$now<$actual;
+        $occasion=($m%12===0?intdiv($m,12).'-year':$m.'-month').' anniversary';
+        $lines[]='🎉 '.($early?'Coming up today · ':'Happy ').$occasion.($early?'':'!');
+        $lines[]=$actual->format('M j, Y').' at '.$actual->format('g:i A').' ET';
+        $lines[]=badge($m).' · '.monthsText($m).($early?' later today':' complete');
     }
     if(empty($t['beat'])&&$next['beat']&&($prefs['records']??true))$lines[]='🏆 New personal best!';
     if(!$lines&&$next===$t)return null;
     return [$next,$lines?view(($t['emoji']??'🔥').' '.statusLine($t,$n)."\n\n".implode("\n",$lines),'Streak celebration',0xffaa33):null];
 }
-function boardPayload($timers,$n,$compact=false){
+function boardPayload($timers,$n,$compact=false,$alerts=true){
     $rows=[];
     foreach($timers as $k=>$t)if(active($t,$n))$rows[$k]=$t;
     ksort($rows,SORT_NATURAL|SORT_FLAG_CASE);
     $s='';$count=0;
     foreach($rows as $t){
-        $line=$compact?($t['emoji']??($t['down']?'⏳':'🔥')).' '.statusLine($t,$n):timerDetail($t,$n);
+        $line=$compact?($t['emoji']??($t['down']?'⏳':'🔥')).' '.statusLine($t,$n):timerDetail($t,$n,$alerts);
         if($count>=12||units($s)+units($line)>3850)break;
         $s.=($count?"\n\n":'').$line;$count++;
     }
@@ -126,7 +130,7 @@ function tick($request,$n){
         $enabled=$s['board']['enabled'];$s['board']=$board;$s['board']['enabled']=!empty($board['missing'])?false:$enabled;
         if(!$board['enabled']&&!isset($board['id'])&&isset($s['board']['day']))unset($s['board']['day']);
     });};
-    dashboard($state['board'],boardPayload($state['timers'],$n,preferences($state)['compact']),$request,$save,$n);
+    dashboard($state['board'],boardPayload($state['timers'],$n,preferences($state)['compact'],preferences($state)['anniversaries']),$request,$save,$n);
     transaction(function(&$s)use($n){$s['lastTick']=$n;});
 }
 if(realpath($_SERVER['SCRIPT_FILENAME'])===__FILE__){

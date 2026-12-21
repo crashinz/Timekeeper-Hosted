@@ -13,14 +13,15 @@ try{
     foreach([1=>'Bronze',2=>'Silver',3=>'Gold',4=>'Platinum',5=>'Platinum',6=>'Diamond',7=>'Diamond',12=>'Diamond',24=>'Diamond'] as $months=>$tier){
         $anniversary=milestone(eastern($t['target']),$months)->getTimestamp()*1000;
         expect(str_contains(timerDetail($t,$anniversary),$tier),'dashboard badge '.$months);
-        $event=notice(score($t,$anniversary-60000),$anniversary);
+        $alert=milestone(eastern($t['target']),$months,true)->getTimestamp()*1000;
+        $event=notice(score($t,$alert-60000),$alert);
         expect(str_contains($event[1]['embeds'][0]['description'],$tier),'announcement badge '.$months);
     }
     [$m,,$next]=calendarInfo($t,$n);
-    expect($m===1&&$next->format('Y-m-d H:i T')==='2026-12-30 14:00 EST','Eastern anniversary');
+    expect($m===1&&$next->format('Y-m-d H:i T')==='2026-12-30 23:18 EST','Eastern anniversary');
     foreach([['2026-10-30','2026-11-30',1],['2027-01-30','2027-02-28',1],['2027-01-30','2027-03-30',2],['2028-01-31','2028-02-29',1],['2028-02-29','2029-02-28',12],['2028-01-31','2028-03-31',2]] as [$a,$b,$k]){
         $start=eastern(stamp($a));
-        expect(milestone($start,$k)->format('Y-m-d H:i')==="$b 14:00",'month clamping '.$b);
+        expect(milestone($start,$k)->format('Y-m-d H:i')==="$b 00:00",'month clamping '.$b);
     }
     [$t,$message]=notice($t,$n);
     expect(!$message,'no replay after migration');
@@ -28,6 +29,16 @@ try{
     expect(!notice($t,$due-1000),'early');
     [$updated,$message]=notice($t,$due);
     expect(str_contains($message['embeds'][0]['description'],'2-month'),'announcement');
+    $actual=stamp('2026-12-30 23:18:18');
+    expect(str_contains($message['embeds'][0]['description'],'Coming up today'),'advance notice');
+    expect(str_contains(timerDetail($updated,$due),'11:18 PM ET')&&str_contains(timerDetail($updated,$due),'2 PM ET'),'separate times');
+    expect(str_contains(timerDetail($updated,$actual-1),'Bronze'),'badge unchanged until anniversary');
+    expect(str_contains(timerDetail($updated,$actual),'Silver'),'badge at actual start time');
+    expect(notice($updated,$actual)===null,'no late-night second announcement');
+    $morning=score(fixture('2026-10-30 09:15:00'),$n);
+    $am=stamp('2026-12-30 09:15:00');
+    expect(calendarInfo($morning,$am)[0]===2&&notice($morning,$am)===null,'morning anniversary stays quiet');
+    expect(str_contains(notice($morning,$due)[1]['embeds'][0]['description'],'Happy 2-month'),'afternoon announcement');
     expect(notice($updated,$due+60000)===null,'duplicate');
     expect(notice($t,$due,['anniversaries'=>false])[1]===null,'muted');
     expect(notice($t+['pausedAt'=>$n],$due)===null,'pause');
