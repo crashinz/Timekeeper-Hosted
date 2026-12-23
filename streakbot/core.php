@@ -93,8 +93,15 @@ function executeCommand(&$state,$i,$cfg,$n){
     $o=array_column($data['options']??[],'value','name');
     $name=norm($o['name']??''); $key=mb_strtolower($name);
     $t=$timers[$key]??null; $h=$t['history']??[];
-    $privateStats=$cmd==='streakstatsp';
-    if($privateStats)$cmd='streakstats';
+    // Reuse the public command for identical options, autocomplete and output.
+    $privateReports=['streakstatsp'=>'streakstats','streakrecordp'=>'streakrecord',
+        'streakhistoryp'=>'streakhistory','streakcomparep'=>'streakcompare'];
+    if(isset($privateReports[$cmd])){
+        $i['data']['name']=$privateReports[$cmd];
+        $response=executeCommand($state,$i,$cfg,$n);
+        if(!$auto)$response['data']['flags']=64;
+        return $response;
+    }
     if($auto){
         if($cmd==='streakrestore'){
             foreach(backupsList() as $file=>$ts){
@@ -243,7 +250,6 @@ function executeCommand(&$state,$i,$cfg,$n){
         if($running)$lines[]='Started '.when($t['started']??$t['target']);
         if(active($t,$n)&&$t['down']&&!isset($t['pausedAt']))$lines[]='Finishes '.when($t['target']);
         $lines=array_merge($lines,statsLines($t,$n,$cmd==='streakstats'));
-        if($privateStats)return privateCard(implode("\n\n",$lines),'📊 Statistics');
         return card(implode("\n\n",$lines),match($cmd){'streakstats'=>'📊 Statistics','streakrecord'=>'🏆 Record',default=>'⏱️ Timer'});
     }
     if($cmd==='setstreak'||$cmd==='editstreak'){

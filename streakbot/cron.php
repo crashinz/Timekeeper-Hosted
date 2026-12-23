@@ -16,10 +16,11 @@ function discordRequest($cfg,$method,$route,$body=null){
     return $r;
 }
 function syncCommands($cfg,$request){
-    // Only upsert this release's additions. Existing guild commands stay intact.
-    $all=configCommands();
-    $new=array_intersect_key($all,array_flip(['setstreak','streakhistory','streakstats','streakrecord']))+array_slice($all,16,null,true);
-    if(count($new)!==23)throw new Exception('Finish uploading commands.json');
+    // Help order can change independently of which original commands stay untouched.
+    $unchanged=['streakhelp','dashboard','editstreak','renamestreak','undostop','deletehistory',
+        'streak','streaks','stopstreak','pausestreak','resumestreak','deletestreak'];
+    $new=array_diff_key(configCommands(),array_flip($unchanged));
+    if(count($new)!==26)throw new Exception('Finish uploading commands.json');
     $hash=versionOf([$cfg['app'],$cfg['server'],$new]);
     $file=__DIR__.'/registered.json';
     $done=is_file($file)?decodeFile($file):[];

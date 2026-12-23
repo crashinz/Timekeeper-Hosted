@@ -226,6 +226,16 @@ try{
     $invoke('setstreak',$name+['direction'=>'up']);
     expect($s['timers']['sample']['emoji']==='🔒','emoji persisted');
     expect(str_contains($invoke('streakcompare',$name)['data']['embeds'][0]['description'],'shorter'),'comparison');
+    $guide=explode("\n",helpGuide(configCommands())['data']['embeds'][0]['description']);
+    foreach(['streakstats','streakrecord','streakhistory','streakcompare'] as $report){
+        $opts=$name+match($report){'streakhistory'=>['page'=>1],'streakcompare'=>['run'=>1],default=>[]};
+        $pub=$invoke($report,$opts,true,false)['data'];
+        $priv=$invoke($report.'p',$opts,true,false)['data'];
+        expect(isset($pub['embeds'])&&!isset($pub['flags'])&&$priv===($pub+['flags'=>64]),$report.' visibility and matching results');
+        $line=array_search('/'.$report.' — '.configCommands()[$report]['description'],$guide,true);
+        expect($line!==false&&str_starts_with($guide[$line+1],'/'.$report.'p — Private'),$report.' paired in help');
+        expect(configCommands()[$report]['options']===configCommands()[$report.'p']['options'],'identical report options');
+    }
     expect($invoke('streaklog')['data']['flags']===64,'private log');
     expect($invoke('streakhealth')['data']['flags']===64,'private health');
     $invoke('streaksettings',['compact'=>true,'anniversaries'=>false]);
@@ -248,7 +258,7 @@ try{
         $recorded[]=$data;return $data;
     };
     syncCommands($cfg,$mock);syncCommands($cfg,$mock);
-    expect(count($recorded)===23,'register once');
+    expect(count($recorded)===26,'register once');
     foreach(configCommands() as $cmd){
         $optional=false;
         foreach($cmd['options'] as $option){
