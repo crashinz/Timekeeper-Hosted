@@ -41,7 +41,7 @@
       }
     ],
     "name": "streakstats",
-    "description": "Lifetime totals, average, shortest and longest lockups",
+    "description": "Public · Share lifetime statistics and personal bests in this channel",
     "type": 1
   },
   {
@@ -838,5 +838,20 @@
     "description": "Preview, apply or remove private legacy durations",
     "type": 1,
     "default_member_permissions": "32"
+  },
+  {
+    "options": [
+      {
+        "autocomplete": true,
+        "type": 3,
+        "name": "name",
+        "description": "Streak name",
+        "required": true,
+        "max_length": 60
+      }
+    ],
+    "name": "streakstatsp",
+    "description": "Private · See the same statistics without posting to the channel",
+    "type": 1
   }
 ]

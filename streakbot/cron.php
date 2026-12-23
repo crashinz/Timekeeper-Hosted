@@ -19,7 +19,7 @@ function syncCommands($cfg,$request){
     // Only upsert this release's additions. Existing guild commands stay intact.
     $all=configCommands();
     $new=array_intersect_key($all,array_flip(['setstreak','streakhistory','streakstats','streakrecord']))+array_slice($all,16,null,true);
-    if(count($new)!==18)throw new Exception('Finish uploading commands.json');
+    if(count($new)!==19)throw new Exception('Finish uploading commands.json');
     $hash=versionOf([$cfg['app'],$cfg['server'],$new]);
     $file=__DIR__.'/registered.json';
     $done=is_file($file)?decodeFile($file):[];

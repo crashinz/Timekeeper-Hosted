@@ -86,6 +86,10 @@ try{
     $sample=$s['timers']['sample'];
     expect(count(runTimes($sample))===3&&recordMs($sample)===50*DAY&&$sample['target']===$t['target'],'legacy idempotency');
     expect(str_contains($invoke('streakstats',$name)['data']['embeds'][0]['description'],'75d'),'combined stats');
+    $public=$invoke('streakstats',$name,true,false)['data'];
+    $private=$invoke('streakstatsp',$name,true,false)['data'];
+    expect(!isset($public['flags'])&&$private['flags']===64,'public and private stats visibility');
+    expect($public['embeds']===$private['embeds'],'same statistics for both commands');
     $invoke('streakbest',$name+['days'=>55]);
     $sample=$s['timers']['sample'];
     expect(recordMs($sample)===55*DAY&&count(runTimes($sample))===3,'manual benchmark');
@@ -173,7 +177,7 @@ try{
         $recorded[]=$data;return $data;
     };
     syncCommands($cfg,$mock);syncCommands($cfg,$mock);
-    expect(count($recorded)===18,'register once');
+    expect(count($recorded)===19,'register once');
     foreach(configCommands() as $cmd){
         $optional=false;
         foreach($cmd['options'] as $option){
