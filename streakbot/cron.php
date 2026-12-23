@@ -46,35 +46,55 @@ function notice($t,$n,$prefs=[]){
     }
     [$m,$last]=calendarInfo($t,$n,true);
     $next=score($t,$n);$lines=[];$now=eastern($n);
+    $title='Streak celebration';$color=timerColor($t,$n);
     // A new release never replays old milestones. Limit catch-up to the same afternoon.
     $today=$now->format('Y-m-d')===$last->format('Y-m-d')&&(int)$now->format('H')<18;
     if($m>0&&($t['announcedMonth']??0)<$m&&$today&&($prefs['anniversaries']??true)){
         $actual=milestone(eastern($t['started']??$t['target']),$m);
         $early=$now<$actual;
-        $occasion=($m%12===0?intdiv($m,12).'-year':$m.'-month').' anniversary';
-        $lines[]='🎉 '.($early?'Coming up today · ':'Happy ').$occasion.($early?'':'!');
-        $lines[]=$actual->format('M j, Y').' at '.$actual->format('g:i A').' ET';
-        $lines[]=badge($m).' · '.monthsText($m).($early?' later today':' complete');
+        $color=tierColor($m);
+        if(tierAt($m)!==tierAt($m-1)){
+            $title=$early?'🎉 Achievement unlocking today!':'🎉 Achievement unlocked!';
+            $lines=upgradeLines($t,$m,$actual,$early);
+        }else{
+            $occasion=($m%12===0?intdiv($m,12).'-year':$m.'-month').' anniversary';
+            $lines[]='🎉 '.($early?'Coming up today · ':'Happy ').$occasion.($early?'':'!');
+            $lines[]=$actual->format('M j, Y').' at '.$actual->format('g:i A').' ET';
+            $lines[]=badge($m).' · '.monthsText($m).($early?' later today':' complete');
+        }
     }
     if(empty($t['beat'])&&$next['beat']&&($prefs['records']??true))$lines[]='🏆 New personal best!';
     if(!$lines&&$next===$t)return null;
-    return [$next,$lines?view(($t['emoji']??'🔥').' '.statusLine($t,$n)."\n\n".implode("\n",$lines),'Streak celebration',0xffaa33):null];
+    return [$next,$lines?view(($t['emoji']??'🔥').' '.statusLine($t,$n)."\n\n".implode("\n",$lines),$title,$color):null];
 }
 function boardPayload($timers,$n,$compact=false,$alerts=true){
     $rows=[];
     foreach($timers as $k=>$t)if(active($t,$n))$rows[$k]=$t;
     ksort($rows,SORT_NATURAL|SORT_FLAG_CASE);
-    $s='';$count=0;
+    // One message, one embed per color. Reserve room for the shared footer.
+    $groups=[];$count=0;$size=0;
     foreach($rows as $t){
+        $color=timerColor($t,$n);
         $line=$compact?($t['emoji']??($t['down']?'⏳':'🔥')).' '.statusLine($t,$n):timerDetail($t,$n,$alerts);
-        if($count>=12||units($s)+units($line)>3850)break;
-        $s.=($count?"\n\n":'').$line;$count++;
+        $chunk=(isset($groups[$color])?"\n\n":'').$line;
+        $length=units($chunk);
+        if($count>=12||$size+$length>5700||units($groups[$color]??'')+$length>3850)break;
+        $groups[$color]=($groups[$color]??'').$chunk;
+        $size+=$length;$count++;
     }
-    if(!$rows)$s='No active timers yet.';
+    if(!$rows)$groups[0x20c8a6]='No active timers yet.';
+    $s='';
     if(count($rows)>$count)$s.="\n+".(count($rows)-$count).' more · /streaks';
     $s.="\n\nUpdated <t:".intdiv($n,1000).":R> · Refreshes every minute";
     $s.="\n\n💡 **Type `/streakhelp` to view all available commands.**\n*Only you can see the help menu.*";
-    return view($s,'Live timers',0x20c8a6);
+    $groups[array_key_last($groups)].=$s;
+    $out=['embeds'=>[],'allowed_mentions'=>['parse'=>[]]];
+    foreach($groups as $color=>$description){
+        $card=['description'=>$description,'color'=>$color];
+        if(!$out['embeds'])$card['title']='Live timers';
+        $out['embeds'][]=$card;
+    }
+    return $out;
 }
 function dashboard($b,$msg,$request,$save,$n){
     $id=$b['id']??null;

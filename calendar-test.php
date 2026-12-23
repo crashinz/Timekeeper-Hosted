@@ -15,7 +15,16 @@ try{
         expect(str_contains(timerDetail($t,$anniversary),$tier),'dashboard badge '.$months);
         $alert=milestone(eastern($t['target']),$months,true)->getTimestamp()*1000;
         $event=notice(score($t,$alert-60000),$alert);
-        expect(str_contains($event[1]['embeds'][0]['description'],$tier),'announcement badge '.$months);
+        $announcement=$event[1]['embeds'][0];
+        expect(str_contains($announcement['description'],$tier),'announcement badge '.$months);
+        $upgrade=in_array($months,[1,2,3,4,6],true);
+        expect(str_contains($announcement['title'],'Achievement unlocking')===$upgrade,'special title only on upgrades');
+        expect(str_contains($announcement['description'],'➜')===$upgrade,'tier transition only on upgrades');
+        expect(str_contains($announcement['description'],'Highest tier')===($months===6),'final tier');
+        expect(str_contains($announcement['description'],'Next achievement')===($upgrade&&$months<6),'upcoming tier');
+        $colors=['Bronze'=>0xCD7F42,'Silver'=>0xC6CED9,'Gold'=>0xFFC943,'Platinum'=>0xA6DFFF,'Diamond'=>0x00E5FF];
+        expect($announcement['color']===$colors[$tier],'announcement color');
+        expect(boardPayload([$t],$anniversary)['embeds'][0]['color']===$colors[$tier],'earned dashboard color');
     }
     [$m,,$next]=calendarInfo($t,$n);
     expect($m===1&&$next->format('Y-m-d H:i T')==='2026-12-30 23:18 EST','Eastern anniversary');
@@ -34,6 +43,16 @@ try{
     expect(str_contains(timerDetail($updated,$due),'11:18 PM ET')&&str_contains(timerDetail($updated,$due),'2 PM ET'),'separate times');
     expect(str_contains(timerDetail($updated,$actual-1),'Bronze'),'badge unchanged until anniversary');
     expect(str_contains(timerDetail($updated,$actual),'Silver'),'badge at actual start time');
+    expect(boardPayload([$updated],$actual-1)['embeds'][0]['color']===0xCD7F42,'Bronze before milestone');
+    expect(boardPayload([$updated],$actual)['embeds'][0]['color']===0xC6CED9,'Silver at milestone');
+    expect(str_contains($message['embeds'][0]['description'],'Gold on Jan 30, 2027'),'next tier date');
+    $mixed=[$t,fixture('2026-12-22'),fixture('2026-09-20'),fixture('2026-08-10'),fixture('2026-05-30'),fixture('2026-11-29'),['name'=>'Countdown','down'=>true,'target'=>$actual+1000000]];
+    foreach([false,true] as $compact){
+        $cards=boardPayload(array_merge($mixed,$mixed),$actual,$compact)['embeds'];
+        expect(count($cards)===7&&count(array_unique(array_column($cards,'color')))===7,'distinct tier colors in a single message');
+        $all=implode('',array_column($cards,'description'));
+        expect(units($all)<5980&&substr_count($all,'/streakhelp')===1,'shared help and message size');
+    }
     expect(notice($updated,$actual)===null,'no late-night second announcement');
     $morning=score(fixture('2026-10-30 09:15:00'),$n);
     $am=stamp('2026-12-30 09:15:00');
@@ -57,6 +76,7 @@ try{
         return $out;
     };
     $name=['name'=>'Sample'];
+    expect($invoke('streak',$name)['data']['embeds'][0]['color']===0xCD7F42,'individual streak border');
     $invoke('streakemoji',$name+['emoji'=>'🔒']);
     expect($s['timers']['sample']['emoji']==='🔒','emoji');
     $invoke('addtime',$name+['hours'=>1]);

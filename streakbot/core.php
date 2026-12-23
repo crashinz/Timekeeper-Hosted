@@ -222,7 +222,7 @@ function executeCommand(&$state,$i,$cfg,$n){
                 $gap=recordMs($t)+1000-amount($t,$n);
                 $detail.=$gap>0?"\nTo beat the record · ".duration($gap,true):"\n🏆 New personal best!";
             }
-            return card($detail);
+            return reply(view($detail,'⏱️ StreakBot',timerColor($t,$n)));
         }
         $running=active($t,$n)&&!$t['down'];
         $lines=[empty($t['removed'])?statusLine($t,$n):label($t)];

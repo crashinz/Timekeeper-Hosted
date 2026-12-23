@@ -20,11 +20,40 @@ function calendarInfo($t,$n,$notification=false){
     $pct=max(0,min(99,(int)floor(100*($now->getTimestamp()-$last->getTimestamp())/($next->getTimestamp()-$last->getTimestamp()))));
     return [$m,$last,$next,$pct];
 }
-function badge($m){
-    return match(true){
-        $m>=6=>'💎 Diamond',$m>=4=>'🏆 Platinum',$m>=3=>'🥇 Gold',
-        $m>=2=>'🥈 Silver',$m>=1=>'🥉 Bronze',default=>'🌱 First month'
-    };
+// Minimum completed months, badge and Discord embed color.
+const STREAK_TIERS=[
+    0=>['🌱 First month',0x42C77A],
+    1=>['🥉 Bronze',0xCD7F42],
+    2=>['🥈 Silver',0xC6CED9],
+    3=>['🥇 Gold',0xFFC943],
+    4=>['🏆 Platinum',0xA6DFFF],
+    6=>['💎 Diamond',0x00E5FF],
+];
+function tierAt($months){
+    $level=0;
+    foreach(STREAK_TIERS as $minimum=>$tier){
+        if($minimum>$months)break;
+        $level=$minimum;
+    }
+    return $level;
+}
+function badge($m){return STREAK_TIERS[tierAt($m)][0];}
+function tierColor($m){return STREAK_TIERS[tierAt($m)][1];}
+function timerColor($t,$n){
+    return $t['down']?0x7385ff:tierColor(calendarInfo($t,$n)[0]);
+}
+function upgradeLines($t,$m,$actual,$early){
+    $lines=['## '.badge($m-1).'  ➜  '.badge($m)];
+    $lines[]=($early?'Coming up today · ':'Happy ').$m.'-month anniversary'.($early?'':'!');
+    $lines[]='📅 '.$actual->format('M j, Y').' at '.$actual->format('g:i A').' ET';
+    foreach(STREAK_TIERS as $month=>[$nextBadge]){
+        if($month<=$m)continue;
+        $date=milestone(eastern($t['started']??$t['target']),$month);
+        $lines[]="\n🎯 **Next achievement** · ".$nextBadge.' on '.$date->format('M j, Y');
+        return $lines;
+    }
+    $lines[]="\n💎 **Highest tier** · Every month from here stays Diamond.";
+    return $lines;
 }
 function monthsText($m){return $m.' month'.($m===1?'':'s');}
 function timerDetail($t,$n,$alerts=true){
@@ -36,7 +65,7 @@ function timerDetail($t,$n,$alerts=true){
         if(!$paused)$lines[]='Finishes '.when($t['target']);
     }else{
         [$m,$last,$next,$pct]=calendarInfo($t,$n);
-        $lines[]=badge($m).'  ·  Started '.eastern($t['started']??$t['target'])->format('M j, Y').' ET';
+        $lines[]='**'.badge($m).'**  ·  Started '.eastern($t['started']??$t['target'])->format('M j, Y').' ET';
         if(!$paused){
             $filled=intdiv($pct,10);
             $lines[]='Next anniversary · **'.monthsText($m+1).'** on **'.$next->format('M j, Y').'** at **'.$next->format('g:i A').' ET**';
