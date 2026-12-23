@@ -2,7 +2,7 @@
 // Exercise backup restore and command registration only in a temporary directory.
 $dir=sys_get_temp_dir().'/streakbot-'.bin2hex(random_bytes(8));
 mkdir($dir,0700);
-foreach(['cron.php','core.php','storage.php','commands.json','features.php'] as $f)copy(__DIR__.'/streakbot/'.$f,$dir.'/'.$f);
+foreach(['cron.php','core.php','storage.php','commands.json','features.php','enhancements.php'] as $f)copy(__DIR__.'/streakbot/'.$f,$dir.'/'.$f);
 require $dir.'/cron.php';
 function expect($ok,$label){if(!$ok)throw new Exception($label);}
 function stamp($date){return strtotime($date.' America/New_York')*1000;}
@@ -10,19 +10,19 @@ function fixture($date){return ['name'=>'Sample','target'=>stamp($date),'down'=>
 try{
     $t=fixture('2026-10-30 23:18:18');
     $n=stamp('2026-12-12 18:00');
-    foreach([1=>'Bronze',2=>'Silver',3=>'Gold',4=>'Platinum',5=>'Platinum',6=>'Diamond',7=>'Diamond',12=>'Diamond',24=>'Diamond'] as $months=>$tier){
+    foreach([1=>'Bronze',2=>'Silver',3=>'Gold',4=>'Platinum',5=>'Platinum',6=>'Diamond I',7=>'Diamond I',9=>'Diamond II',12=>'Diamond III',24=>'Diamond III'] as $months=>$tier){
         $anniversary=milestone(eastern($t['target']),$months)->getTimestamp()*1000;
         expect(str_contains(timerDetail($t,$anniversary),$tier),'dashboard badge '.$months);
         $alert=milestone(eastern($t['target']),$months,true)->getTimestamp()*1000;
         $event=notice(score($t,$alert-60000),$alert);
         $announcement=$event[1]['embeds'][0];
         expect(str_contains($announcement['description'],$tier),'announcement badge '.$months);
-        $upgrade=in_array($months,[1,2,3,4,6],true);
+        $upgrade=in_array($months,[1,2,3,4,6,9,12],true);
         expect(str_contains($announcement['title'],'Achievement unlocking')===$upgrade,'special title only on upgrades');
         expect(str_contains($announcement['description'],'➜')===$upgrade,'tier transition only on upgrades');
-        expect(str_contains($announcement['description'],'Highest tier')===($months===6),'final tier');
-        expect(str_contains($announcement['description'],'Next achievement')===($upgrade&&$months<6),'upcoming tier');
-        $colors=['Bronze'=>0xCD7F42,'Silver'=>0xC6CED9,'Gold'=>0xFFC943,'Platinum'=>0xA6DFFF,'Diamond'=>0x00E5FF];
+        expect(str_contains($announcement['description'],'Highest tier')===($months===12),'final tier');
+        expect(str_contains($announcement['description'],'Next achievement')===($upgrade&&$months<12),'upcoming tier');
+        $colors=['Bronze'=>0xCD7F42,'Silver'=>0xC6CED9,'Gold'=>0xFFC943,'Platinum'=>0xA6DFFF,'Diamond I'=>0x00E5FF,'Diamond II'=>0x659DFF,'Diamond III'=>0xB895FF];
         expect($announcement['color']===$colors[$tier],'announcement color');
         expect(boardPayload([$t],$anniversary)['embeds'][0]['color']===$colors[$tier],'earned dashboard color');
     }
@@ -77,6 +77,64 @@ try{
     };
     $name=['name'=>'Sample'];
     expect($invoke('streak',$name)['data']['embeds'][0]['color']===0xCD7F42,'individual streak border');
+    $snapshot=$s;
+    atomic($dir.'/legacy-days.json',[10,50,15]);
+    $apply=$name+['action'=>'apply'];
+    expect(isset($invoke('streaklegacy',$apply,false)['data']['components']),'confirm legacy');
+    expect(!isset($s['timers']['sample']['legacyDays']),'no unconfirmed changes');
+    $invoke('streaklegacy',$apply);$invoke('streaklegacy',$apply);
+    $sample=$s['timers']['sample'];
+    expect(count(runTimes($sample))===3&&recordMs($sample)===50*DAY&&$sample['target']===$t['target'],'legacy idempotency');
+    expect(str_contains($invoke('streakstats',$name)['data']['embeds'][0]['description'],'75d'),'combined stats');
+    $invoke('streakbest',$name+['days'=>55]);
+    $sample=$s['timers']['sample'];
+    expect(recordMs($sample)===55*DAY&&count(runTimes($sample))===3,'manual benchmark');
+    $at=$sample['target']+55*DAY+1000;
+    $event=notice($sample,$at);
+    expect(str_contains($event[1]['embeds'][0]['title'],'personal best')&&$event[1]['flags']===4096,'quiet record announcement');
+    expect(!notice($event[0],$at+60000),'single personal best');
+    expect(notice($sample,$at,['records'=>false])[1]===null,'record opt out');
+    $invoke('streakbest',$name+['mode'=>'auto']);
+    expect(recordMs($s['timers']['sample'])===50*DAY,'use history again');
+    $invoke('streakstyle',$name+['theme'=>'lock','keyholder'=>'Tester']);
+    $sample=$s['timers']['sample'];
+    expect(str_contains(timerDetail($sample,$n),'Locked since')&&str_contains(timerDetail($sample,$n),'Tester'),'lock theme');
+    expect($invoke('streakcalendar',$name)['data']['flags']===64,'private calendar');
+    $invoke('stopstreak',$name);
+    $invoke('undostop',$name);
+    expect(recordMs($s['timers']['sample'])===50*DAY,'undo with legacy');
+    $invoke('streaklegacy',$name+['action'=>'remove']);
+    expect(recordMs($s['timers']['sample'])===null,'remove legacy only');
+    $invoke('setstreak',$name+['direction'=>'down','hours'=>1,'bar'=>'locks']);
+    $down=$s['timers']['sample'];
+    expect(substr_count(timerDetail($down,$n+1800001),'🔒')===5&&countdownPercent($down,$n+3600001)===100,'lock countdown');
+    $invoke('streakstyle',$name+['bar'=>'metal']);
+    $down=$s['timers']['sample'];
+    expect($down['target']===$n+3600001,'style preserves target');
+    $created=0;
+    $icons=function($method,$route,$data=null)use(&$created){
+        expect($route==='/applications/app/emojis','emoji endpoint');
+        if($method==='GET')return ['items'=>[]];
+        $bytes=base64_decode(explode(',',$data['image'])[1]);
+        expect(getimagesizefromstring($bytes)[0]===128&&strlen($bytes)<262144,'valid segment');
+        return ['id'=>(string)(100000000000000000+(++$created))];
+    };
+    syncBars($cfg,[$down],$n,$icons);syncBars($cfg,[$down],$n,$icons);
+    expect($created===2&&substr_count(timerDetail($down,$n+1800001),'<:tk_')===10,'metallic bar with cached icons');
+    foreach(SPECIAL_DAYS as $d){
+        $alert=(int)eastern($t['target']+$d*DAY)->setTime(14,0)->format('Uv');
+        [$updated,$msg]=notice(score($t,$alert-60000),$alert);
+        expect(str_contains($msg['embeds'][0]['description'],number_format($d).' days')&&notice($updated,$alert+60000)===null,'single day award');
+    }
+    file_put_contents($dir.'/timekeeper.png',base64_decode(explode(',',segmentImage('tk_empty'))[1]));
+    $actions=[];
+    $profile=function($method,$route,$body)use(&$actions){
+        expect($method==='PATCH','profile update');
+        $actions[$route][]=$body;
+    };
+    syncProfile($profile,nowms()+120000);syncProfile($profile,nowms()+180000);
+    expect(count($actions['/users/@me'])===1&&$actions['/users/@me'][0]['username']==='Timekeeper'&&isset($actions['/applications/@me'][0]['description']),'profile update once');
+    $s=$snapshot;
     $invoke('streakemoji',$name+['emoji'=>'🔒']);
     expect($s['timers']['sample']['emoji']==='🔒','emoji');
     $invoke('addtime',$name+['hours'=>1]);
@@ -115,7 +173,7 @@ try{
         $recorded[]=$data;return $data;
     };
     syncCommands($cfg,$mock);syncCommands($cfg,$mock);
-    expect(count($recorded)===10,'register once');
+    expect(count($recorded)===18,'register once');
     foreach(configCommands() as $cmd){
         $optional=false;
         foreach($cmd['options'] as $option){

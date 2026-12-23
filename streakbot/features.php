@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/enhancements.php';
 // All month boundaries are computed from the first day of the target month.
 // Adding a month directly to January 31 would skip February.
 function eastern($ms){
@@ -27,7 +28,9 @@ const STREAK_TIERS=[
     2=>['🥈 Silver',0xC6CED9],
     3=>['🥇 Gold',0xFFC943],
     4=>['🏆 Platinum',0xA6DFFF],
-    6=>['💎 Diamond',0x00E5FF],
+    6=>['💎 Diamond I',0x00E5FF],
+    9=>['💎 Diamond II',0x659DFF],
+    12=>['💎 Diamond III',0xB895FF],
 ];
 function tierAt($months){
     $level=0;
@@ -52,29 +55,33 @@ function upgradeLines($t,$m,$actual,$early){
         $lines[]="\n🎯 **Next achievement** · ".$nextBadge.' on '.$date->format('M j, Y');
         return $lines;
     }
-    $lines[]="\n💎 **Highest tier** · Every month from here stays Diamond.";
+    $lines[]="\n💎 **Highest tier** · Every month from here stays Diamond III.";
     return $lines;
 }
 function monthsText($m){return $m.' month'.($m===1?'':'s');}
 function timerDetail($t,$n,$alerts=true){
     $paused=isset($t['pausedAt']); $down=$t['down'];
-    $icon=$t['emoji']??($down?'⏳':'🔥');
+    $theme=$t['theme']??'metal';
+    $icon=$t['emoji']??match($theme){'classic'=>$down?'⏳':'🔥','lock'=>'🔐','dark'=>'🌙',default=>'⏱️'};
     $heading='### '.$icon.'  '.label($t).'  ·  '.($paused?'Paused':($down?'Countdown':'Active'));
     $lines=[$heading,'**'.duration(amount($t,$n),$down).'** '.($down?'remaining':'elapsed')];
+    if(!empty($t['keyholder']))$lines[]='🔑 Keyholder · '.safeText($t['keyholder']);
     if($down){
+        $lines[]=progressLine($t,$n,countdownPercent($t,$n));
         if(!$paused)$lines[]='Finishes '.when($t['target']);
     }else{
         [$m,$last,$next,$pct]=calendarInfo($t,$n);
-        $lines[]='**'.badge($m).'**  ·  Started '.eastern($t['started']??$t['target'])->format('M j, Y').' ET';
+        $lines[]='**'.badge($m).'**  ·  '.($theme==='lock'?'Locked since ':'Started ').eastern($t['started']??$t['target'])->format('M j, Y').' ET';
         if(!$paused){
-            $filled=intdiv($pct,10);
             $lines[]='Next anniversary · **'.monthsText($m+1).'** on **'.$next->format('M j, Y').'** at **'.$next->format('g:i A').' ET**';
             $lines[]=$alerts?'🔔 Anniversary notifications · 2 PM ET on the anniversary date':'🔕 Anniversary notifications off';
             $lines[]='⏳ '.duration((int)$next->format('Uv')-$n,true).' until the milestone';
-            $lines[]=str_repeat('🟩',$filled).str_repeat('⬜',10-$filled).'  '.$pct.'% of this month';
+            $lines[]=progressLine($t,$n,$pct);
         }
-        $best=recordMs($t);
-        $lines[]='🏅 Best completed · '.($best===null?'—':duration($best)).'  ·  Past runs · '.count($t['history']??[]);
+        $lines[]=bestLine($t,$n);
+        $lines[]='Past runs · '.count(runTimes($t));
+        $earned=array_filter(SPECIAL_DAYS,fn($d)=>amount($t,$n)>=$d*DAY);
+        if($earned)$lines[]='⭐ '.implode(' · ',$earned).' days';
     }
     return implode("\n",$lines);
 }
@@ -86,8 +93,8 @@ function helpGuide($commands){
     $groups=[[],[]];
     foreach($commands as $c)$groups[(int)isset($c['default_member_permissions'])][]='/'.$c['name'].' — '.$c['description'];
     $s="**Everyone**\n".implode("\n",$groups[0])."\n\n**Manage Server**\n".implode("\n",$groups[1]);
-    $s.="\n\n**Calendar milestones**\nAnniversaries follow the original start date and time in Eastern time. Notifications go out at 2 PM Eastern on that date. Short months use their last day. Bronze at 1 month, Silver at 2, Gold at 3, Platinum at 4–5 months and Diamond at 6 months and beyond. The bar measures progress between anniversaries.";
-    return privateCard($s,'📖 StreakBot · '.count($commands).' commands');
+    $s.="\n\n**Calendar milestones**\nAnniversaries follow the original start date and time in Eastern time. Notifications go out at 2 PM Eastern on that date. Short months use their last day. Bronze at 1 month, Silver at 2, Gold at 3, Platinum at 4–5 months and Diamond I, II and III at 6, 9 and 12 months. Special awards at 100, 365 and 1,000 elapsed days.\n\n**Personalize**\n/setstreak or /streakstyle · Classic, Metallic, Midnight or Lock & Key. Locks to key is for countdowns. Count-ups fill each month. Enter clear to hide the keyholder.\n\n**Records**\n/streakbest adds a previous best without adding a run. Auto uses completed runs. /streaklegacy previews undated durations. Record alerts follow /streaksettings.";
+    return privateCard($s,'📖 Timekeeper · '.count($commands).' commands');
 }
 function backupsList(){
     $out=[];
@@ -108,6 +115,7 @@ function healthReport($s,$n){
     $report=$status."\nLast successful minute job · ".($last?when($last):'—')."\nDashboard · ".$board;
     $report.="\nHosted snapshots · ".count($files)."\nLatest backup · ".($lastBackup?when($lastBackup):'None');
     if($n-$lastBackup>DAY+3600000)$report.="\n⚠️ Check daily backups.";
+    if(is_file(__DIR__.'/profile-status.json'))$report.="\nDiscord profile · ".decodeFile(__DIR__.'/profile-status.json')['result'];
     return privateCard($report,'🩺 Streak health');
 }
 function safeText($s){return chr(96).str_replace(chr(96),"'",$s).chr(96);}

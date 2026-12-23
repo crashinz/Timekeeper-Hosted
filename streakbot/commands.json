@@ -41,7 +41,7 @@
       }
     ],
     "name": "streakstats",
-    "description": "See count-up attempts, total time, average and extremes",
+    "description": "Lifetime totals, average, shortest and longest lockups",
     "type": 1
   },
   {
@@ -56,7 +56,7 @@
       }
     ],
     "name": "streakrecord",
-    "description": "Show the best completed count-up and compare your current run",
+    "description": "Personal best and the time left to beat it",
     "type": 1
   },
   {
@@ -217,7 +217,7 @@
       }
     ],
     "name": "streakhistory",
-    "description": "See the end dates and durations of previous count-ups",
+    "description": "Release history with end dates and durations",
     "type": 1
   },
   {
@@ -243,7 +243,7 @@
           }
         ],
         "name": "direction",
-        "description": "Count up or down",
+        "description": "Track elapsed time or time remaining",
         "required": true
       },
       {
@@ -277,6 +277,65 @@
         "name": "seconds",
         "description": "Starting seconds (0 to 59)",
         "required": false
+      },
+      {
+        "type": 3,
+        "name": "theme",
+        "description": "Dashboard theme",
+        "required": false,
+        "choices": [
+          {
+            "name": "Classic",
+            "value": "classic"
+          },
+          {
+            "name": "Metallic",
+            "value": "metal"
+          },
+          {
+            "name": "Midnight",
+            "value": "dark"
+          },
+          {
+            "name": "Lock & Key",
+            "value": "lock"
+          }
+        ]
+      },
+      {
+        "type": 3,
+        "name": "bar",
+        "description": "Change the progress bar independently of the theme",
+        "required": false,
+        "choices": [
+          {
+            "name": "Match theme",
+            "value": "auto"
+          },
+          {
+            "name": "Metallic",
+            "value": "metal"
+          },
+          {
+            "name": "Locks to key (countdowns only)",
+            "value": "locks"
+          },
+          {
+            "name": "Classic",
+            "value": "classic"
+          },
+          {
+            "name": "Minimal",
+            "value": "minimal"
+          }
+        ]
+      },
+      {
+        "type": 3,
+        "name": "keyholder",
+        "description": "Optional display name, or clear to hide",
+        "required": false,
+        "max_length": 40
       }
     ],
     "name": "setstreak",
@@ -587,6 +646,196 @@
         "max_length": 64
       }
     ],
+    "type": 1,
+    "default_member_permissions": "32"
+  },
+  {
+    "options": [
+      {
+        "autocomplete": true,
+        "type": 3,
+        "name": "name",
+        "description": "Streak name",
+        "required": true,
+        "max_length": 60
+      },
+      {
+        "type": 3,
+        "name": "theme",
+        "description": "Dashboard theme",
+        "required": false,
+        "choices": [
+          {
+            "name": "Classic",
+            "value": "classic"
+          },
+          {
+            "name": "Metallic",
+            "value": "metal"
+          },
+          {
+            "name": "Midnight",
+            "value": "dark"
+          },
+          {
+            "name": "Lock & Key",
+            "value": "lock"
+          }
+        ]
+      },
+      {
+        "type": 3,
+        "name": "bar",
+        "description": "Change the progress bar independently of the theme",
+        "required": false,
+        "choices": [
+          {
+            "name": "Match theme",
+            "value": "auto"
+          },
+          {
+            "name": "Metallic",
+            "value": "metal"
+          },
+          {
+            "name": "Locks to key (countdowns only)",
+            "value": "locks"
+          },
+          {
+            "name": "Classic",
+            "value": "classic"
+          },
+          {
+            "name": "Minimal",
+            "value": "minimal"
+          }
+        ]
+      },
+      {
+        "type": 3,
+        "name": "keyholder",
+        "description": "Optional display name, or clear to hide",
+        "required": false,
+        "max_length": 40
+      }
+    ],
+    "name": "streakstyle",
+    "description": "Change theme, bar or keyholder without restarting",
+    "type": 1,
+    "default_member_permissions": "32"
+  },
+  {
+    "options": [
+      {
+        "autocomplete": true,
+        "type": 3,
+        "name": "name",
+        "description": "Streak name",
+        "required": true,
+        "max_length": 60
+      }
+    ],
+    "name": "streakcalendar",
+    "description": "Upcoming anniversaries, tiers and special day milestones",
+    "type": 1
+  },
+  {
+    "options": [
+      {
+        "autocomplete": true,
+        "type": 3,
+        "name": "name",
+        "description": "Streak name",
+        "required": true,
+        "max_length": 60
+      },
+      {
+        "type": 3,
+        "name": "mode",
+        "description": "Choose a record source",
+        "required": false,
+        "choices": [
+          {
+            "name": "Use recorded history",
+            "value": "auto"
+          },
+          {
+            "name": "Set a previous best",
+            "value": "manual"
+          }
+        ]
+      },
+      {
+        "max_value": 36500,
+        "min_value": 0,
+        "type": 4,
+        "name": "days",
+        "description": "Starting days (0 to 36500)",
+        "required": false
+      },
+      {
+        "max_value": 23,
+        "min_value": 0,
+        "type": 4,
+        "name": "hours",
+        "description": "Starting hours (0 to 23)",
+        "required": false
+      },
+      {
+        "max_value": 59,
+        "min_value": 0,
+        "type": 4,
+        "name": "minutes",
+        "description": "Starting minutes (0 to 59)",
+        "required": false
+      },
+      {
+        "max_value": 59,
+        "min_value": 0,
+        "type": 4,
+        "name": "seconds",
+        "description": "Starting seconds (0 to 59)",
+        "required": false
+      }
+    ],
+    "name": "streakbest",
+    "description": "Set a previous best, or use history automatically",
+    "type": 1,
+    "default_member_permissions": "32"
+  },
+  {
+    "options": [
+      {
+        "autocomplete": true,
+        "type": 3,
+        "name": "name",
+        "description": "Streak name",
+        "required": true,
+        "max_length": 60
+      },
+      {
+        "type": 3,
+        "name": "action",
+        "description": "Review before applying",
+        "required": false,
+        "choices": [
+          {
+            "name": "Preview",
+            "value": "preview"
+          },
+          {
+            "name": "Apply",
+            "value": "apply"
+          },
+          {
+            "name": "Remove",
+            "value": "remove"
+          }
+        ]
+      }
+    ],
+    "name": "streaklegacy",
+    "description": "Preview, apply or remove private legacy durations",
     "type": 1,
     "default_member_permissions": "32"
   }

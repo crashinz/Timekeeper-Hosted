@@ -12,7 +12,7 @@ function duration($ms,$down=false){
     $s=(int)($down?ceil($ms/1000):floor($ms/1000));
     return sprintf('%dd %dh %dm %ds',intdiv($s,86400),intdiv($s,3600)%24,intdiv($s,60)%60,$s%60);
 }
-function recordMs($t){return empty($t['history'])?null:max(array_column($t['history'],'ms'));}
+function recordMs($t){$times=runTimes($t);if(isset($t['manualBest']))$times[]=$t['manualBest'];return $times?max($times):null;}
 function score($t,$n){
     $ms=amount($t,$n); $r=recordMs($t);
     if(!$t['down'])$t['announcedMonth']=calendarInfo($t,$n,true)[0];
@@ -27,12 +27,12 @@ function statusLine($t,$n){
     if($t['down']&&!$ms)return $name.' finished '.when($t['target']);
     return $name.' — '.duration($ms,$t['down']).($t['down']?' remaining':' elapsed').(isset($t['pausedAt'])?' ⏸ paused':'');
 }
-function view($text,$title='⏱️ StreakBot',$color=0x26cbb6){
+function view($text,$title='⏱️ Timekeeper',$color=0x26cbb6){
     return ['embeds'=>[['title'=>$title,'description'=>$text,'color'=>$color]],'allowed_mentions'=>['parse'=>[]]];
 }
 function reply($data){return ['type'=>4,'data'=>$data];}
 function quiet($s){return reply(['content'=>$s,'flags'=>64,'allowed_mentions'=>['parse'=>[]]]);}
-function card($s,$title='⏱️ StreakBot'){return reply(view($s,$title));}
+function card($s,$title='⏱️ Timekeeper'){return reply(view($s,$title));}
 function configCommands(){
     static $commands;
     return $commands??=array_column(json_decode(file_get_contents(__DIR__.'/commands.json'),true,512,JSON_THROW_ON_ERROR),null,'name');
@@ -106,13 +106,13 @@ function executeCommand(&$state,$i,$cfg,$n){
         foreach($timers as $k=>$v){
             if(!str_contains((string)$k,$key))continue;
             $ok=match($cmd){
-                'setstreak','streakstats','streakrecord','renamestreak'=>true,
+                'setstreak','streakbest','streaklegacy','streakstats','streakrecord','renamestreak'=>true,
                 'streakhistory','deletehistory','streaknotes','streakcompare','exportstreaks'=>!empty($v['history']),
                 'undostop'=>isset($v['ended']),
                 'pausestreak'=>active($v,$n)&&!isset($v['pausedAt']),
                 'resumestreak'=>active($v,$n)&&isset($v['pausedAt']),
                 'addtime','subtracttime','editstreak'=>active($v,$n),
-                'stopstreak'=>active($v,$n)&&!$v['down'],
+                'stopstreak','streakcalendar'=>active($v,$n)&&!$v['down'],
                 default=>empty($v['removed'])
             };
             if($ok)$empty['data']['choices'][]=['name'=>$v['name'],'value'=>$v['name']];
@@ -159,6 +159,14 @@ function executeCommand(&$state,$i,$cfg,$n){
     if($cmd==='streakrestore')return restoreTimerData($state,$o['backup']??null,$confirmed,$ask,$n);
     if($name==='')return quiet('Enter a timer name.');
     if(!$t&&$cmd!=='setstreak')return quiet('Unknown timer. Try /streaks.');
+    if($cmd==='streakcalendar')return calendarCard($t,$n);
+    if(in_array($cmd,['streakbest','streaklegacy'],true))return recordCommand($timers[$key],$cmd,$o,$n,$confirmed,$ask);
+    if(($o['bar']??'')==='locks'&&!($cmd==='setstreak'?$o['direction']==='down':!empty($t['down'])))return quiet('Locks to key is for countdowns. Try Metallic for a count-up.');
+    if($cmd==='streakstyle'){
+        styleTimer($timers[$key],$o);
+        $v=$timers[$key];
+        return quiet('Theme · '.($v['theme']??'metal').' · Bar · '.barMode($v).' · Keyholder · '.safeText($v['keyholder']??'hidden'));
+    }
     if($cmd==='streakcompare')return compareRuns($t,$o['run']??null,$n);
     if($cmd==='streaknotes'){
         $idx=($o['run']??1)-1;
@@ -189,6 +197,10 @@ function executeCommand(&$state,$i,$cfg,$n){
         if($new<0||($t['down']&&!$new))return quiet('That would go below zero or end a countdown.');
         if(!$confirmed)return $ask('Adjust '.label($t).' by '.($delta>0?'+':'−').duration(abs($delta)).'?');
         $t['started']??=$t['target'];
+        if($t['down']){
+            $initial=$t['totalMs']??(int)(($t['target']-$t['started'])/2);
+            $t['totalMs']=max($new,$initial+$delta);
+        }
         $t['target']+=($t['down']?1:-1)*$delta;
         $timers[$key]=score($t,$n);
         return card(statusLine($t,$n));
@@ -196,7 +208,7 @@ function executeCommand(&$state,$i,$cfg,$n){
     if($cmd==='streakhistory'){
         $rows=[];
         foreach($h as $j=>$row)$rows[]='#'.($j+1).'  '.resultLine($row);
-        return listing($rows,$o['page']??1,$t['name'].' · Past runs');
+        return listing($rows,$o['page']??1,'🔓 '.$t['name'].' · Release history');
     }
     if($cmd==='renamestreak'){
         $new=norm($o['new_name']); $k=mb_strtolower($new);
@@ -209,33 +221,22 @@ function executeCommand(&$state,$i,$cfg,$n){
         if(!isset($h[$idx]))return quiet('Check /streakhistory for run numbers.');
         if(!$confirmed)return $ask('Remove '.label($t).' run #'.$o['run'].' ending '.resultLine($h[$idx]).'?');
         array_splice($h,$idx,1); $t['history']=$h;
-        if(!$idx&&isset($t['ended']))$t=['emoji'=>$t['emoji']??null,'name'=>$name,'removed'=>true,'history'=>$h];
+        if(!$idx&&isset($t['ended']))$t=profileFields($t)+['name'=>$name,'removed'=>true,'history'=>$h];
         if(active($t,$n)&&!$t['down'])$t=score($t,$n);
-        if(!$h&&!empty($t['removed']))unset($timers[$key]);else $timers[$key]=$t;
+        if(!$h&&!isset($t['legacyDays'])&&!isset($t['manualBest'])&&!empty($t['removed']))unset($timers[$key]);else $timers[$key]=$t;
         return quiet('Removed the selected result.');
     }
     if(in_array($cmd,['streak','streakstats','streakrecord'],true)){
         if($cmd==='streak'&&!empty($t['removed']))return quiet('Timer removed. Try /streakhistory.');
         if($cmd==='streak'&&active($t,$n)){
             $detail=timerDetail($t,$n,preferences($state)['anniversaries']);
-            if(!$t['down']&&$h){
-                $gap=recordMs($t)+1000-amount($t,$n);
-                $detail.=$gap>0?"\nTo beat the record · ".duration($gap,true):"\n🏆 New personal best!";
-            }
-            return reply(view($detail,'⏱️ StreakBot',timerColor($t,$n)));
+            return reply(view($detail,'⏱️ Timekeeper',timerColor($t,$n)));
         }
         $running=active($t,$n)&&!$t['down'];
         $lines=[empty($t['removed'])?statusLine($t,$n):label($t)];
         if($running)$lines[]='Started '.when($t['started']??$t['target']);
         if(active($t,$n)&&$t['down']&&!isset($t['pausedAt']))$lines[]='Finishes '.when($t['target']);
-        $lines[]='Completed runs · '.count($h);
-        if($h){
-            $times=array_column($h,'ms'); $r=max($times);
-            $lines[]='🏆 Longest · '.resultLine($h[array_search($r,$times,true)]);
-            if($running)$lines[]=amount($t,$n)>=$r+1000?'🔥 New personal best!':'To beat the record · '.duration($r+1000-amount($t,$n),true);
-            if($cmd==='streakstats')$lines[]='Shortest · '.duration(min($times))."\nAverage · ".duration(array_sum($times)/count($times))."\nTotal · ".duration(array_sum($times));
-        }
-        if($cmd==='streakstats')$lines[]='Attempts · '.(count($h)+(int)$running);
+        $lines=array_merge($lines,statsLines($t,$n,$cmd==='streakstats'));
         return card(implode("\n\n",$lines),match($cmd){'streakstats'=>'📊 Statistics','streakrecord'=>'🏆 Record',default=>'⏱️ Timer'});
     }
     if($cmd==='setstreak'||$cmd==='editstreak'){
@@ -245,8 +246,13 @@ function executeCommand(&$state,$i,$cfg,$n){
         $down=$edit?$t['down']:$o['direction']==='down';
         if($down&&!$ms)return quiet('Set a countdown above zero.');
         if(!$confirmed&&active($t,$n))return $ask(($edit?'Edit ':'Replace ').statusLine($t,$n).' with '.duration($ms).($down?' remaining?':' elapsed?'));
-        if(!$edit)$t=['emoji'=>$t['emoji']??null,'name'=>$name,'down'=>$down,'history'=>archiveRuns($t,$n),'started'=>$n-$ms];
+        if(!$edit)$t=profileFields($t)+['name'=>$name,'down'=>$down,'history'=>archiveRuns($t,$n),'started'=>$n-$ms];
         else $t['started']??=$t['target'];
+        if(!$edit){
+            if(!$down&&($t['bar']??'')==='locks')unset($t['bar']);
+            styleTimer($t,$o);
+        }
+        if($down)$t['totalMs']=$ms;
         $t['target']=($t['pausedAt']??$n)+($down?$ms:-$ms);
         $timers[$key]=score($t,$n);
         $s=($edit?'Updated ':'Started ').statusLine($t,$n);
@@ -257,7 +263,7 @@ function executeCommand(&$state,$i,$cfg,$n){
     if($cmd==='deletestreak'){
         if(!$confirmed)return $ask('Remove '.label($t).' and retain saved history?');
         $h=archiveRuns($t,$n);
-        if($h)$timers[$key]=['name'=>$name,'history'=>$h,'removed'=>true];else unset($timers[$key]);
+        if($h||isset($t['legacyDays'])||isset($t['manualBest']))$timers[$key]=profileFields($t)+['name'=>$name,'history'=>$h,'removed'=>true];else unset($timers[$key]);
         return quiet('Timer removed. Saved history retained.');
     }
     if($cmd==='undostop'){
@@ -265,7 +271,8 @@ function executeCommand(&$state,$i,$cfg,$n){
         if(!$confirmed)return $ask('Undo the last stop of '.label($t).'?');
         $row=array_shift($h);
         $prev=$t['previous']??['target'=>$t['ended']-$row['ms']];
-        $timers[$key]=['name'=>$t['name'],'emoji'=>$t['emoji']??null,'history'=>$h,'down'=>false]+$prev;
+        $prev=array_diff_key($prev,profileFields($prev));
+        $timers[$key]=profileFields($t)+['name'=>$t['name'],'history'=>$h,'down'=>false]+$prev;
         return card(statusLine($timers[$key],$n));
     }
     if(!active($t,$n))return quiet('This timer has ended.');
@@ -273,7 +280,7 @@ function executeCommand(&$state,$i,$cfg,$n){
         if($t['down'])return quiet('Use /deletestreak to cancel a countdown.');
         if(!$confirmed)return $ask('Stop and save '.statusLine($t,$n).'?');
         $h=archiveRuns($t,$n); unset($t['history']);
-        $t=['emoji'=>$t['emoji']??null,'name'=>$t['name'],'ended'=>$n,'down'=>false,'previous'=>$t,'history'=>$h];
+        $t=profileFields($t)+['name'=>$t['name'],'ended'=>$n,'down'=>false,'previous'=>$t,'history'=>$h];
     }elseif($cmd==='pausestreak'&&!isset($t['pausedAt'])){
         $t['pausedAt']=$n;
     }elseif($cmd==='resumestreak'&&isset($t['pausedAt'])){

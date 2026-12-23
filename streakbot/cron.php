@@ -17,8 +17,9 @@ function discordRequest($cfg,$method,$route,$body=null){
 }
 function syncCommands($cfg,$request){
     // Only upsert this release's additions. Existing guild commands stay intact.
-    $new=array_slice(configCommands(),16,null,true);
-    if(count($new)!==10)throw new Exception('Finish uploading commands.json');
+    $all=configCommands();
+    $new=array_intersect_key($all,array_flip(['setstreak','streakhistory','streakstats','streakrecord']))+array_slice($all,16,null,true);
+    if(count($new)!==18)throw new Exception('Finish uploading commands.json');
     $hash=versionOf([$cfg['app'],$cfg['server'],$new]);
     $file=__DIR__.'/registered.json';
     $done=is_file($file)?decodeFile($file):[];
@@ -42,7 +43,7 @@ function notice($t,$n,$prefs=[]){
     if($t['down']){
         if($t['target']>$n||!empty($t['notified']))return null;
         $t['notified']=true;
-        return [$t,view(statusLine($t,$n),'⏰ Countdown complete',0x7385ff)];
+        return [$t,view(statusLine($t,$n)."\n".progressLine($t,$n,100),'⏰ Countdown complete',0x7385ff)];
     }
     [$m,$last]=calendarInfo($t,$n,true);
     $next=score($t,$n);$lines=[];$now=eastern($n);
@@ -63,9 +64,22 @@ function notice($t,$n,$prefs=[]){
             $lines[]=badge($m).' · '.monthsText($m).($early?' later today':' complete');
         }
     }
-    if(empty($t['beat'])&&$next['beat']&&($prefs['records']??true))$lines[]='🏆 New personal best!';
+    if(($prefs['anniversaries']??true)&&$now->format('H')>=14&&$now->format('H')<18){
+        foreach(SPECIAL_DAYS as $d){
+            $date=eastern($t['target']+$d*DAY);
+            if($date->format('Y-m-d')!==$now->format('Y-m-d')||!empty($t['awards'][$d]))continue;
+            $next['awards'][$d]=true;
+            if(!$lines)$title='⭐ Special milestone';
+            $lines[]='**'.number_format($d).' days** · '.($now<$date?'Coming up at ':'Reached at ').$date->format('g:i A').' ET';
+        }
+    }
+    $silent=false;
+    if(empty($t['beat'])&&$next['beat']&&($prefs['records']??true)){
+        if(!$lines){$title='🏆 New personal best!';$silent=true;}
+        $lines[]='🏆 **Record broken** · Previous best '.duration(recordMs($t));
+    }
     if(!$lines&&$next===$t)return null;
-    return [$next,$lines?view(($t['emoji']??'🔥').' '.statusLine($t,$n)."\n\n".implode("\n",$lines),$title,$color):null];
+    return [$next,$lines?view(($t['emoji']??'🔥').' '.statusLine($t,$n)."\n\n".implode("\n",$lines),$title,$color)+($silent?['flags'=>4096]:[]):null];
 }
 function boardPayload($timers,$n,$compact=false,$alerts=true){
     $rows=[];
@@ -78,7 +92,7 @@ function boardPayload($timers,$n,$compact=false,$alerts=true){
         $line=$compact?($t['emoji']??($t['down']?'⏳':'🔥')).' '.statusLine($t,$n):timerDetail($t,$n,$alerts);
         $chunk=(isset($groups[$color])?"\n\n":'').$line;
         $length=units($chunk);
-        if($count>=12||$size+$length>5700||units($groups[$color]??'')+$length>3850)break;
+        if((count($groups)>=10&&!isset($groups[$color]))||$count>=12||$size+$length>5700||units($groups[$color]??'')+$length>3850)break;
         $groups[$color]=($groups[$color]??'').$chunk;
         $size+=$length;$count++;
     }
@@ -159,5 +173,9 @@ if(realpath($_SERVER['SCRIPT_FILENAME'])===__FILE__){
     $cfg=config();
     if(!$cfg['live'])exit("Setup mode. No Discord changes.\n");
     tick(fn($method,$path,$body=null)=>api($cfg,$method,$path,$body),nowms());
-    syncCommands($cfg,fn($method,$route,$body=null)=>discordRequest($cfg,$method,$route,$body));
+    $request=fn($method,$route,$body=null)=>discordRequest($cfg,$method,$route,$body);
+    syncCommands($cfg,$request);
+    syncProfile($request,nowms());
+    try{syncBars($cfg,transaction(fn($s)=>$s['timers']),nowms(),$request);}
+    catch(Throwable $e){echo "Metallic icons unavailable. Using text bars. Check Discord permissions or retry later.\n";}
 }
