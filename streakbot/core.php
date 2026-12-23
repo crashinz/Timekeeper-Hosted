@@ -167,7 +167,7 @@ function executeCommand(&$state,$i,$cfg,$n){
     if($cmd==='streakstyle'){
         styleTimer($timers[$key],$o);
         $v=$timers[$key];
-        return quiet('Theme · '.($v['theme']??'metal').' · Bar · '.barMode($v).' · Keyholder · '.safeText($v['keyholder']??'hidden'));
+        return quiet('Theme · '.($v['theme']??'metal').' · Bar · '.barMode($v).' · Keyholder · '.keyholderLabel($v['keyholder']??'hidden'));
     }
     if($cmd==='streakcompare')return compareRuns($t,$o['run']??null,$n);
     if($cmd==='streaknotes'){

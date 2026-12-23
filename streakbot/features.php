@@ -65,7 +65,7 @@ function timerDetail($t,$n,$alerts=true){
     $icon=$t['emoji']??match($theme){'classic'=>$down?'⏳':'🔥','lock'=>'🔐','dark'=>'🌙',default=>'⏱️'};
     $heading='### '.$icon.'  '.label($t).'  ·  '.($paused?'Paused':($down?'Countdown':'Active'));
     $lines=[$heading,'**'.duration(amount($t,$n),$down).'** '.($down?'remaining':'elapsed')];
-    if(!empty($t['keyholder']))$lines[]='🔑 Keyholder · '.safeText($t['keyholder']);
+    if(!empty($t['keyholder']))$lines[]='🔑 Keyholder · '.keyholderLabel($t['keyholder']);
     if($down){
         $lines[]=progressLine($t,$n,countdownPercent($t,$n));
         if(!$paused)$lines[]='Finishes '.when($t['target']);
@@ -117,6 +117,12 @@ function healthReport($s,$n){
     if($n-$lastBackup>DAY+3600000)$report.="\n⚠️ Check daily backups.";
     if(is_file(__DIR__.'/profile-status.json'))$report.="\nDiscord profile · ".decodeFile(__DIR__.'/profile-status.json')['result'];
     return privateCard($report,'🩺 Streak health');
+}
+// Let Discord render a single member reference. Free-form labels stay literal.
+function keyholderLabel($value){
+    if(preg_match('/^<@!?([0-9]{17,20})>$/D',$value,$match))return '<@'.$match[1].'>';
+    if(preg_match('/^[0-9]{17,20}$/D',$value))return '<@'.$value.'>';
+    return safeText($value);
 }
 function safeText($s){return chr(96).str_replace(chr(96),"'",$s).chr(96);}
 function csvText($s){return preg_match('/^[\s\p{C}]*[=+@-]/u',$s)?"'".$s:$s;}

@@ -100,6 +100,17 @@ try{
     expect(notice($sample,$at,['records'=>false])[1]===null,'record opt out');
     $invoke('streakbest',$name+['mode'=>'auto']);
     expect(recordMs($s['timers']['sample'])===50*DAY,'use history again');
+    $memberId='123456789012345678';
+    foreach([$memberId,'<@'.$memberId.'>','<@!'.$memberId.'>'] as $input){
+        $reply=$invoke('streakstyle',$name+['keyholder'=>$input])['data'];
+        $member='<@'.$memberId.'>';
+        expect(str_ends_with($reply['content'],$member)&&$reply['flags']===64,'private keyholder display');
+        $board=boardPayload($s['timers'],$n);
+        $detail=$invoke('streak',$name)['data'];
+        foreach([$reply,$board,$detail] as $payload)expect($payload['allowed_mentions']['parse']===[],'no mention notifications');
+        foreach([$board,$detail] as $payload)expect(str_contains($payload['embeds'][0]['description'],'Keyholder · '.$member),'render keyholder name');
+    }
+    expect(keyholderLabel('@everyone')===safeText('@everyone'),'literal label');
     $invoke('streakstyle',$name+['theme'=>'lock','keyholder'=>'Tester']);
     $sample=$s['timers']['sample'];
     expect(str_contains(timerDetail($sample,$n),'Locked since')&&str_contains(timerDetail($sample,$n),'Tester'),'lock theme');
