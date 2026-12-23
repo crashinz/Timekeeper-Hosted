@@ -19,7 +19,7 @@ function syncCommands($cfg,$request){
     // Only upsert this release's additions. Existing guild commands stay intact.
     $all=configCommands();
     $new=array_intersect_key($all,array_flip(['setstreak','streakhistory','streakstats','streakrecord']))+array_slice($all,16,null,true);
-    if(count($new)!==19)throw new Exception('Finish uploading commands.json');
+    if(count($new)!==23)throw new Exception('Finish uploading commands.json');
     $hash=versionOf([$cfg['app'],$cfg['server'],$new]);
     $file=__DIR__.'/registered.json';
     $done=is_file($file)?decodeFile($file):[];
@@ -47,12 +47,15 @@ function notice($t,$n,$prefs=[]){
     }
     [$m,$last]=calendarInfo($t,$n,true);
     $next=score($t,$n);$lines=[];$now=eastern($n);
+    $letters='';
     $title='Streak celebration';$color=timerColor($t,$n);
     // A new release never replays old milestones. Limit catch-up to the same afternoon.
     $today=$now->format('Y-m-d')===$last->format('Y-m-d')&&(int)$now->format('H')<18;
     if($m>0&&($t['announcedMonth']??0)<$m&&$today&&($prefs['anniversaries']??true)){
         $actual=milestone(eastern($t['started']??$t['target']),$m);
         $early=$now<$actual;
+        $letters.=noteLines($t,'m'.$m);
+        unset($next['letters']['m'.$m]);
         $color=tierColor($m);
         if(tierAt($m)!==tierAt($m-1)){
             $title=$early?'🎉 Achievement unlocking today!':'🎉 Achievement unlocked!';
@@ -69,6 +72,8 @@ function notice($t,$n,$prefs=[]){
             $date=eastern($t['target']+$d*DAY);
             if($date->format('Y-m-d')!==$now->format('Y-m-d')||!empty($t['awards'][$d]))continue;
             $next['awards'][$d]=true;
+            $letters.=noteLines($t,'d'.$d);
+            unset($next['letters']['d'.$d]);
             if(!$lines)$title='⭐ Special milestone';
             $lines[]='**'.number_format($d).' days** · '.($now<$date?'Coming up at ':'Reached at ').$date->format('g:i A').' ET';
         }
@@ -79,7 +84,7 @@ function notice($t,$n,$prefs=[]){
         $lines[]='🏆 **Record broken** · Previous best '.duration(recordMs($t));
     }
     if(!$lines&&$next===$t)return null;
-    return [$next,$lines?view(($t['emoji']??'🔥').' '.statusLine($t,$n)."\n\n".implode("\n",$lines),$title,$color)+($silent?['flags'=>4096]:[]):null];
+    return [$next,$lines?view(($t['emoji']??'🔥').' '.statusLine($t,$n)."\n\n".implode("\n",$lines).$letters,$title,$color)+($silent?['flags'=>4096]:[]):null];
 }
 function boardPayload($timers,$n,$compact=false,$alerts=true){
     $rows=[];
@@ -89,7 +94,7 @@ function boardPayload($timers,$n,$compact=false,$alerts=true){
     $groups=[];$count=0;$size=0;
     foreach($rows as $t){
         $color=timerColor($t,$n);
-        $line=$compact?($t['emoji']??($t['down']?'⏳':'🔥')).' '.statusLine($t,$n):timerDetail($t,$n,$alerts);
+        $line=$compact?($t['emoji']??($t['down']?'⏳':'🔥')).' '.statusLine($t,$n).noteLines($t,'board'):timerDetail($t,$n,$alerts);
         $chunk=(isset($groups[$color])?"\n\n":'').$line;
         $length=units($chunk);
         if((count($groups)>=10&&!isset($groups[$color]))||$count>=12||$size+$length>5700||units($groups[$color]??'')+$length>3850)break;

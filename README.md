@@ -1,6 +1,6 @@
 # Timekeeper for PHP hosting
 
-See [Timekeeper update](UPGRADE.md) for the 31 commands, deployment order and backup instructions.
+See [Timekeeper update](UPGRADE.md) for the 35 commands, deployment order and backup instructions.
 
 This PHP edition handles Discord slash commands over HTTPS. A once-per-minute cron job updates the dashboard, sends alerts, and backs up timers. The daily dashboard check runs at 2 PM Eastern and accounts for daylight saving time.
 

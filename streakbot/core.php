@@ -40,7 +40,7 @@ function configCommands(){
 function versionOf($t){return hash('sha256',json_encode($t,JSON_THROW_ON_ERROR));}
 function archiveRuns($t,$n){
     $h=$t['history']??[];
-    if(active($t,$n)&&!$t['down'])array_unshift($h,['end'=>$n,'ms'=>amount($t,$n)]);
+    if(active($t,$n)&&!$t['down'])array_unshift($h,['end'=>$n,'ms'=>amount($t,$n),'started'=>$t['started']??$t['target']]);
     return $h;
 }
 function listing($rows,$page,$title){
@@ -81,7 +81,7 @@ function executeCommand(&$state,$i,$cfg,$n){
     if($type===3){
         [$action,$id]=array_pad(explode(':',$data['custom_id'],2),2,'');
         $p=$state['pending'][$id]??null;
-        if(!$manager||!$p||$p['user']!==$user)return quiet('Expired or unavailable. Run the command again.');
+        if(!$p||$p['user']!==$user||(!$manager&&!in_array($p['data']['name'],MESSAGE_COMMANDS,true)))return quiet('Expired or unavailable. Run the command again.');
         unset($state['pending'][$id]);
         if($action!=='yes')return quiet('Canceled. Nothing changed.');
         if(versionOf($p['data']['name']==='streakrestore'?$timers:($timers[$p['key']]??null))!==$p['version'])return quiet('Timer changed. Try again.');
@@ -108,7 +108,7 @@ function executeCommand(&$state,$i,$cfg,$n){
         foreach($timers as $k=>$v){
             if(!str_contains((string)$k,$key))continue;
             $ok=match($cmd){
-                'setstreak','streakbest','streaklegacy','streakstats','streakrecord','renamestreak'=>true,
+                'setstreak','streakbest','streaklegacy','streakyear','streakstats','streakrecord','renamestreak'=>true,
                 'streakhistory','deletehistory','streaknotes','streakcompare','exportstreaks'=>!empty($v['history']),
                 'undostop'=>isset($v['ended']),
                 'pausestreak'=>active($v,$n)&&!isset($v['pausedAt']),
@@ -161,6 +161,9 @@ function executeCommand(&$state,$i,$cfg,$n){
     if($cmd==='streakrestore')return restoreTimerData($state,$o['backup']??null,$confirmed,$ask,$n);
     if($name==='')return quiet('Enter a timer name.');
     if(!$t&&$cmd!=='setstreak')return quiet('Unknown timer. Try /streaks.');
+    if(in_array($cmd,MESSAGE_COMMANDS,true))return keyMessage($timers[$key],$cmd,$o,$user,$n,preferences($state),$confirmed,$ask);
+    if($cmd==='streakyear')return yearReview($t,$o['year']??(int)eastern($n)->format('Y'),$n);
+    if($cmd==='streakpreview')return themePreview($t,$o,$n,preferences($state)['anniversaries']);
     if($cmd==='streakcalendar')return calendarCard($t,$n);
     if(in_array($cmd,['streakbest','streaklegacy'],true))return recordCommand($timers[$key],$cmd,$o,$n,$confirmed,$ask);
     if(($o['bar']??'')==='locks'&&!($cmd==='setstreak'?$o['direction']==='down':!empty($t['down'])))return quiet('Locks to key is for countdowns. Try Metallic for a count-up.');

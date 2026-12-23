@@ -299,6 +299,10 @@
           {
             "name": "Lock & Key",
             "value": "lock"
+          },
+          {
+            "name": "Burgundy & Gold",
+            "value": "burgundy"
           }
         ]
       },
@@ -687,6 +691,10 @@
           {
             "name": "Lock & Key",
             "value": "lock"
+          },
+          {
+            "name": "Burgundy & Gold",
+            "value": "burgundy"
           }
         ]
       },
@@ -867,5 +875,166 @@
     "name": "streakstatsp",
     "description": "Private · See the same statistics without posting to the channel",
     "type": 1
+  },
+  {
+    "type": 1,
+    "name": "keymessage",
+    "description": "Keyholder · Preview or change the message on this timer",
+    "options": [
+      {
+        "autocomplete": true,
+        "type": 3,
+        "name": "name",
+        "description": "Streak name",
+        "required": true,
+        "max_length": 60
+      },
+      {
+        "type": 3,
+        "name": "message",
+        "description": "Write a message or enter clear to remove it. Omit to view privately.",
+        "max_length": 240
+      }
+    ]
+  },
+  {
+    "type": 1,
+    "name": "milestonemessage",
+    "description": "Keyholder · Schedule a surprise for one upcoming month or special day",
+    "options": [
+      {
+        "autocomplete": true,
+        "type": 3,
+        "name": "name",
+        "description": "Streak name",
+        "required": true,
+        "max_length": 60
+      },
+      {
+        "type": 4,
+        "name": "month",
+        "description": "Anniversary number, e.g. 2 for Silver",
+        "min_value": 1,
+        "max_value": 1200
+      },
+      {
+        "type": 4,
+        "name": "days",
+        "description": "Special day instead of a month",
+        "choices": [
+          {
+            "name": "100 days",
+            "value": 100
+          },
+          {
+            "name": "365 days",
+            "value": 365
+          },
+          {
+            "name": "1000 days",
+            "value": 1000
+          }
+        ]
+      },
+      {
+        "type": 3,
+        "name": "message",
+        "description": "Write a message or enter clear to remove it. Omit to view privately.",
+        "max_length": 240
+      }
+    ]
+  },
+  {
+    "type": 1,
+    "name": "streakpreview",
+    "description": "Privately compare themes or preview one in detail",
+    "options": [
+      {
+        "autocomplete": true,
+        "type": 3,
+        "name": "name",
+        "description": "Streak name",
+        "required": true,
+        "max_length": 60
+      },
+      {
+        "type": 3,
+        "name": "theme",
+        "description": "Dashboard theme",
+        "required": false,
+        "choices": [
+          {
+            "name": "Classic",
+            "value": "classic"
+          },
+          {
+            "name": "Metallic",
+            "value": "metal"
+          },
+          {
+            "name": "Midnight",
+            "value": "dark"
+          },
+          {
+            "name": "Lock & Key",
+            "value": "lock"
+          },
+          {
+            "name": "Burgundy & Gold",
+            "value": "burgundy"
+          }
+        ]
+      },
+      {
+        "type": 3,
+        "name": "bar",
+        "description": "Change the progress bar independently of the theme",
+        "required": false,
+        "choices": [
+          {
+            "name": "Match theme",
+            "value": "auto"
+          },
+          {
+            "name": "Metallic",
+            "value": "metal"
+          },
+          {
+            "name": "Locks to key (countdowns only)",
+            "value": "locks"
+          },
+          {
+            "name": "Classic",
+            "value": "classic"
+          },
+          {
+            "name": "Minimal",
+            "value": "minimal"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "type": 1,
+    "name": "streakyear",
+    "description": "Private year in review with totals, milestones and best completed run",
+    "options": [
+      {
+        "autocomplete": true,
+        "type": 3,
+        "name": "name",
+        "description": "Streak name",
+        "required": true,
+        "max_length": 60
+      },
+      {
+        "type": 4,
+        "name": "year",
+        "description": "Calendar year in Eastern time, defaults to this year",
+        "min_value": 1900,
+        "max_value": 9999
+      }
+    ]
   }
 ]

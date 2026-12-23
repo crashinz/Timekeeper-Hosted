@@ -40,9 +40,13 @@ function tierAt($months){
     }
     return $level;
 }
-function badge($m){return STREAK_TIERS[tierAt($m)][0];}
+function badge($m){
+    [$fallback,$title]=explode(' ',STREAK_TIERS[tierAt($m)][0],2);
+    return customIcon('medal_'.sprintf('%06x',tierColor($m)),$fallback).' '.$title;
+}
 function tierColor($m){return STREAK_TIERS[tierAt($m)][1];}
 function timerColor($t,$n){
+    if(($t['theme']??'')==='burgundy')return 0xA32850;
     return $t['down']?0x7385ff:tierColor(calendarInfo($t,$n)[0]);
 }
 function upgradeLines($t,$m,$actual,$early){
@@ -52,7 +56,7 @@ function upgradeLines($t,$m,$actual,$early){
     foreach(STREAK_TIERS as $month=>[$nextBadge]){
         if($month<=$m)continue;
         $date=milestone(eastern($t['started']??$t['target']),$month);
-        $lines[]="\n🎯 **Next achievement** · ".$nextBadge.' on '.$date->format('M j, Y');
+        $lines[]="\n🎯 **Next achievement** · ".badge($month).' on '.$date->format('M j, Y');
         return $lines;
     }
     $lines[]="\n💎 **Highest tier** · Every month from here stays Diamond III.";
@@ -62,7 +66,7 @@ function monthsText($m){return $m.' month'.($m===1?'':'s');}
 function timerDetail($t,$n,$alerts=true){
     $paused=isset($t['pausedAt']); $down=$t['down'];
     $theme=$t['theme']??'metal';
-    $icon=$t['emoji']??match($theme){'classic'=>$down?'⏳':'🔥','lock'=>'🔐','dark'=>'🌙',default=>'⏱️'};
+    $icon=themeIcon($t,$n);
     $heading='### '.$icon.'  '.label($t).'  ·  '.($paused?'Paused':($down?'Countdown':'Active'));
     $lines=[$heading,'**'.duration(amount($t,$n),$down).'** '.($down?'remaining':'elapsed')];
     if(isset($t['keyholder']))$lines[]='🔑 Keyholder · '.memberLabel($t['keyholder']);
@@ -72,29 +76,32 @@ function timerDetail($t,$n,$alerts=true){
         if(!$paused)$lines[]='Finishes '.when($t['target']);
     }else{
         [$m,$last,$next,$pct]=calendarInfo($t,$n);
-        $lines[]='**'.badge($m).'**  ·  '.($theme==='lock'?'Locked since ':'Started ').eastern($t['started']??$t['target'])->format('M j, Y').' ET';
+        $lines[]='';
+        $lines[]='**'.badge($m).'**  ·  '.(in_array($theme,['lock','burgundy'],true)?'Locked since ':'Started ').eastern($t['started']??$t['target'])->format('M j, Y').' ET';
         if(!$paused){
             $lines[]='Next anniversary · **'.monthsText($m+1).'** on **'.$next->format('M j, Y').'** at **'.$next->format('g:i A').' ET**';
             $lines[]=$alerts?'🔔 Anniversary notifications · 2 PM ET on the anniversary date':'🔕 Anniversary notifications off';
             $lines[]='⏳ '.duration((int)$next->format('Uv')-$n,true).' until the milestone';
             $lines[]=progressLine($t,$n,$pct);
         }
+        $lines[]='';
         $lines[]=bestLine($t,$n);
         $lines[]='Past runs · '.count(runTimes($t));
         $earned=array_filter(SPECIAL_DAYS,fn($d)=>amount($t,$n)>=$d*DAY);
         if($earned)$lines[]='⭐ '.implode(' · ',$earned).' days';
     }
-    return implode("\n",$lines);
+    return implode("\n",$lines).noteLines($t,'board');
 }
 function units($s){return intdiv(strlen(mb_convert_encoding($s,'UTF-16LE','UTF-8')),2);}
 function privateCard($s,$title){
     $out=card($s,$title); $out['data']['flags']=64; return $out;
 }
 function helpGuide($commands){
-    $groups=[[],[]];
-    foreach($commands as $c)$groups[(int)isset($c['default_member_permissions'])][]='/'.$c['name'].' — '.$c['description'];
-    $s="**Everyone**\n".implode("\n",$groups[0])."\n\n**Manage Server**\n".implode("\n",$groups[1]);
-    $s.="\n\n**Calendar milestones**\nAnniversaries follow the original start date and time in Eastern time. Notifications go out at 2 PM Eastern on that date. Short months use their last day. Bronze at 1 month, Silver at 2, Gold at 3, Platinum at 4–5 months and Diamond I, II and III at 6, 9 and 12 months. Special awards at 100, 365 and 1,000 elapsed days.\n\n**Personalize**\n/setstreak or /streakstyle · Classic, Metallic, Midnight or Lock & Key. Locks to key is for countdowns. Count-ups fill each month. Set keyholder and wearer separately with @mentions or names. Both appear on the dashboard without pings. Enter clear to hide either one.\n\n**Records**\n/streakbest adds a previous best without adding a run. Auto uses completed runs. /streaklegacy previews undated durations. Record alerts follow /streaksettings.";
+    $groups=[[],[],[]];
+    foreach($commands as $c)$groups[in_array($c['name'],MESSAGE_COMMANDS,true)?2:(int)isset($c['default_member_permissions'])][]='/'.$c['name'].' — '.$c['description'];
+    $s="**Everyone**\n".implode("\n",$groups[0])."\n\n**Manage Server**\n".implode("\n",$groups[1])."\n\n**Assigned keyholder**\n".implode("\n",$groups[2]);
+    $s.="\n\n**Calendar milestones**\nAnniversaries follow the original start date and time in Eastern time. Notifications go out at 2 PM Eastern on that date. Short months use their last day. Bronze at 1 month, Silver at 2, Gold at 3, Platinum at 4–5 months and Diamond I, II and III at 6, 9 and 12 months. Special awards at 100, 365 and 1,000 elapsed days.\n\n**Personalize**\n/setstreak or /streakstyle · Classic, Metallic, Midnight, Lock & Key or Burgundy & Gold. Locks to key is for countdowns. Count-ups fill each month. Set keyholder and wearer separately with @mentions or names. Both appear on the dashboard without pings. Enter clear to hide either one.\n\n**Records**\n/streakbest adds a previous best without adding a run. Auto uses completed runs. /streaklegacy previews undated durations. Record alerts follow /streaksettings.";
+    $s.="\n\n**Keyholder messages**\nUse a Discord @mention for the keyholder. Only that person can write or review messages. Omit message to read one, or enter clear to remove it. Choose a month number or 100, 365 or 1,000 days for a 2 PM ET announcement. Messages apply to the current run.";
     return privateCard($s,'📖 Timekeeper · '.count($commands).' commands');
 }
 function backupsList(){

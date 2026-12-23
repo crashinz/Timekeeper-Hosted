@@ -1,16 +1,19 @@
 <?php
+require_once __DIR__.'/keepsakes.php';
 const SPECIAL_DAYS=[100,365,1000];
 function profileFields($t){
-    return array_intersect_key($t??[],array_flip(['emoji','theme','bar','keyholder','wearer','legacyDays','manualBest']));
+    return array_intersect_key($t??[],array_flip(['emoji','theme','bar','keyholder','wearer','legacyDays','legacyDates','manualBest']));
 }
 function styleTimer(&$t,$o){
     foreach(['theme','bar'] as $k)if(isset($o[$k]))$t[$k]=$o[$k];
+    $oldHolder=holderId($t);
     foreach(['keyholder','wearer'] as $role){
         if(!isset($o[$role]))continue;
         $v=norm($o[$role]);
         if($v===''||strtolower($v)==='clear')unset($t[$role]);
         else $t[$role]=$v;
     }
+    if(holderId($t)!==$oldHolder)unset($t['letters'],$t['previous']['letters']);
 }
 function barMode($t){
     $mode=$t['bar']??'auto';
@@ -25,14 +28,18 @@ function countdownPercent($t,$n){
     $left=amount($t,$n);
     return $left===0?100:max(0,min(99,(int)floor(100*(1-$left/$total))));
 }
+function barColor($t,$n){
+    return ($t['theme']??'')==='burgundy'?'e8b95c':sprintf('%06x',timerColor($t,$n));
+}
 function barKeys($t,$n){
-    $color=sprintf('%06x',timerColor($t,$n));
+    $color=barColor($t,$n);
     return ['tk_'.$color,'tk_empty'];
 }
 function progressLine($t,$n,$pct){
     $filled=intdiv($pct,10);
+    $lock=customIcon('lock_'.barColor($t,$n),'🔒');
     [$on,$off]=match(barMode($t)){
-        'locks'=>['🔒','⚫'],'classic'=>['🟩','⬜'],'minimal'=>['━','┄'],default=>['▰','▱']
+        'locks'=>[$lock,'⚫'],'classic'=>['🟩','⬜'],'minimal'=>['━','┄'],default=>['▰','▱']
     };
     if(barMode($t)==='metal'){
         $path=__DIR__.'/bar-icons.json';
@@ -42,8 +49,8 @@ function progressLine($t,$n,$pct){
     }
     $bar=str_repeat($on,$filled).str_repeat($off,10-$filled);
     if(barMode($t)==='locks')$bar.=' 🔑';
-    elseif(barMode($t)==='metal')$bar='🔒 '.$bar.($t['down']?' 🔑':'');
-    return $bar.'  **'.$pct.'%** '.($t['down']?'complete':'of this month');
+    elseif(barMode($t)==='metal')$bar=$lock.' '.$bar.($t['down']?' 🔑':'');
+    return $bar.'  **'.$pct.'% '.($t['down']?'complete':progressTarget($t,$n)).'**';
 }
 // Draw one brushed-metal segment at Discord's native emoji size without requiring GD.
 function segmentImage($key){
@@ -62,6 +69,9 @@ function segmentImage($key){
             $pixels.=chr((int)(255*min(1,max(0,$edge))));
         }
     }
+    return pngData($pixels);
+}
+function pngData($pixels){
     $chunk=fn($name,$data)=>pack('N',strlen($data)).$name.$data.pack('N',crc32($name.$data));
     $png="\x89PNG\r\n\x1a\n".$chunk('IHDR',pack('NNCCCCC',128,128,8,6,0,0,0)).$chunk('IDAT',gzcompress($pixels)).$chunk('IEND','');
     return 'data:image/png;base64,'.base64_encode($png);
@@ -70,8 +80,19 @@ function syncBars($cfg,$timers,$n,$request){
     $file=__DIR__.'/bar-icons.json';
     $cache=is_file($file)?decodeFile($file):[];
     $needed=[];
-    foreach($timers as $t)if(active($t,$n)&&barMode($t)==='metal')
-        foreach(barKeys($t,$n) as $key)$needed[$key]=true;
+    foreach($timers as $t){
+        if(!active($t,$n))continue;
+        $color=$t['down']?'7385ff':sprintf('%06x',tierColor(calendarInfo($t,$n)[0]));
+        foreach([$color,'e8b95c'] as $metal){
+            $needed['tk_'.$metal]=true;
+            $needed['lock_'.$metal]=true;
+        }
+        $needed['tk_empty']=true;
+        if(!$t['down']){
+            $m=calendarInfo($t,$n)[0];
+            foreach([$m,$m+1] as $level)$needed['medal_'.sprintf('%06x',tierColor($level))]=true;
+        }
+    }
     $missing=array_diff_key($needed,$cache);
     if(!$missing)return;
     $route='/applications/'.$cfg['app'].'/emojis';
@@ -79,7 +100,7 @@ function syncBars($cfg,$timers,$n,$request){
     if(!is_array($items))throw new Exception('Unable to list timer icons');
     $known=array_column($items,'id','name');
     foreach($missing as $key=>$_){
-        $id=$known[$key]??($request('POST',$route,['name'=>$key,'image'=>segmentImage($key)])['id']??null);
+        $id=$known[$key]??($request('POST',$route,['name'=>$key,'image'=>str_starts_with($key,'tk_')?segmentImage($key):emblemImage($key)])['id']??null);
         if(!$id)throw new Exception('Missing timer icon');
         $cache[$key]=$id;
         atomic($file,$cache);
@@ -113,16 +134,21 @@ function recordCommand(&$t,$cmd,$o,$n,$confirmed,$ask){
         $action=$o['action']??'preview';
         if($action==='remove'){
             if(!$confirmed)return $ask('Remove only the imported durations for '.label($t).'?');
-            unset($t['legacyDays']);
+            unset($t['legacyDays'],$t['legacyDates']);
         }else{
-            $file=__DIR__.'/legacy-days.json';
-            $days=is_file($file)?json_decode(file_get_contents($file),true):null;
+            $dated=is_file(__DIR__.'/legacy-dates.json');
+            $file=__DIR__.($dated?'/legacy-dates.json':'/legacy-days.json');
+            $input=is_file($file)?json_decode(file_get_contents($file),true):null;
+            if($dated&&!validLegacyDates($input))return quiet('Check the dates and day counts in legacy-dates.json.');
+            $days=$dated?array_column($input,'days'):$input;
             if(!is_array($days)||!array_is_list($days)||!$days||count($days)>5000||
                 array_filter($days,fn($v)=>!is_int($v)||$v<1||$v>36500))return quiet('Upload a valid private legacy-days.json first.');
             $summary=label($t).' · '.count($days).' past runs · '.array_sum($days).' days · Best '.max($days).' days';
+            if($dated)$summary.="\nDated · ".$input[0]['start'].' through '.$input[count($input)-1]['last'];
             if($action==='preview')return quiet($summary."\nUse action Apply to include these in statistics and records.");
             if(!$confirmed)return $ask($summary."\nReplace imported durations only? Check for overlap with Discord runs. Your live timer stays unchanged.");
             $t['legacyDays']=$days;
+            if($dated)$t['legacyDates']=$input;else unset($t['legacyDates']);
         }
     }else{
         $ms=1000*(86400*($o['days']??0)+3600*($o['hours']??0)+60*($o['minutes']??0)+($o['seconds']??0));

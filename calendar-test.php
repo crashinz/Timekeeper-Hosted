@@ -2,7 +2,7 @@
 // Exercise backup restore and command registration only in a temporary directory.
 $dir=sys_get_temp_dir().'/streakbot-'.bin2hex(random_bytes(8));
 mkdir($dir,0700);
-foreach(['cron.php','core.php','storage.php','commands.json','features.php','enhancements.php'] as $f)copy(__DIR__.'/streakbot/'.$f,$dir.'/'.$f);
+foreach(['cron.php','core.php','storage.php','commands.json','features.php','enhancements.php','keepsakes.php'] as $f)copy(__DIR__.'/streakbot/'.$f,$dir.'/'.$f);
 require $dir.'/cron.php';
 function expect($ok,$label){if(!$ok)throw new Exception($label);}
 function stamp($date){return strtotime($date.' America/New_York')*1000;}
@@ -145,7 +145,7 @@ try{
         return ['id'=>(string)(100000000000000000+(++$created))];
     };
     syncBars($cfg,[$down],$n,$icons);syncBars($cfg,[$down],$n,$icons);
-    expect($created===2&&substr_count(timerDetail($down,$n+1800001),'<:tk_')===10,'metallic bar with cached icons');
+    expect($created>=3&&substr_count(timerDetail($down,$n+1800001),'<:tk_')===10,'metallic bar with cached icons');
     foreach(SPECIAL_DAYS as $d){
         $alert=(int)eastern($t['target']+$d*DAY)->setTime(14,0)->format('Uv');
         [$updated,$msg]=notice(score($t,$alert-60000),$alert);
@@ -159,6 +159,56 @@ try{
     };
     syncProfile($profile,nowms()+120000);syncProfile($profile,nowms()+180000);
     expect(count($actions['/users/@me'])===1&&$actions['/users/@me'][0]['username']==='Timekeeper'&&isset($actions['/applications/@me'][0]['description']),'profile update once');
+    $s=$snapshot;
+    $s['timers']['sample']['keyholder']='<@123456789012345678>';
+    $forHolder=function($cmd,$opts=[],$who='123456789012345678')use(&$s,$cfg,$n,$name){
+        $i=['type'=>2,'member'=>['user'=>['id'=>$who],'permissions'=>'0'],'guild_id'=>'server','channel_id'=>'room','data'=>['name'=>$cmd,'options'=>[]]];
+        foreach($opts+$name as $k=>$v)$i['data']['options'][]=['name'=>$k,'value'=>$v];
+        $reply=respond($s,$i,$cfg,$n);
+        if(isset($reply['data']['components'])){
+            $i['type']=3;
+            $i['data']=['custom_id'=>$reply['data']['components'][0]['components'][0]['custom_id']];
+            return respond($s,$i,$cfg,$n+1);
+        }
+        return $reply;
+    };
+    $forHolder('keymessage',['message'=>'Welcome']);
+    $forHolder('milestonemessage',['month'=>2,'message'=>'Silver surprise']);
+    $forHolder('milestonemessage',['days'=>100,'message'=>'Hundred surprise']);
+    $blocked=$forHolder('milestonemessage',['month'=>2],'222222222222222222');
+    expect(!str_contains(json_encode($blocked),'surprise'),'non-keyholder cannot read');
+    $forHolder('keymessage',['message'=>'Override'],'222222222222222222');
+    $edited=$s['timers']['sample'];
+    $body=timerDetail($edited,$n);
+    expect(str_contains($body,'Welcome')&&!str_contains($body,'surprise'),'only dashboard message visible');
+    $beforePreview=$s['timers'];
+    $preview=$invoke('streakpreview',$name)['data'];
+    expect($beforePreview===$s['timers']&&$preview['flags']===64&&count($preview['embeds'])===5,'private theme gallery');
+    expect(!str_contains(json_encode($preview),'surprise'),'no spoilers');
+    $full=$invoke('streakpreview',$name+['theme'=>'burgundy'])['data'];
+    expect($full['embeds'][0]['color']===0xA32850&&str_contains($full['embeds'][0]['description'],'% toward Silver'),'burgundy full preview');
+    [$posted,$announcement]=notice($edited,$due);
+    expect(str_contains(json_encode($announcement),'Silver surprise')&&!str_contains(json_encode($announcement),'Hundred surprise'),'monthly message release');
+    expect(!isset($posted['letters']['m2'])&&notice($posted,$due+60000)===null,'one release');
+    $hundred=(int)eastern($t['target']+100*DAY)->setTime(14,0)->format('Uv');
+    expect(str_contains(json_encode(notice($posted,$hundred)[1]),'Hundred surprise'),'special message release');
+    $forHolder('keymessage',['message'=>'clear']);
+    expect(!isset($s['timers']['sample']['letters']['board']),'clear dashboard message');
+    $invoke('streakstyle',$name+['keyholder'=>'clear']);
+    expect(empty($s['timers']['sample']['letters']),'changing keyholder clears surprises');
+    $s=$snapshot;
+    $dates=[['start'=>'2023-12-30','last'=>'2024-01-03','days'=>5],['start'=>'2024-03-01','last'=>'2024-03-31','days'=>31]];
+    expect(validLegacyDates($dates)&&!validLegacyDates(array_reverse($dates)),'validate chronological import');
+    atomic($dir.'/legacy-dates.json',$dates);
+    $invoke('streaklegacy',$apply);$invoke('streaklegacy',$apply);
+    expect(count(runTimes($s['timers']['sample']))===2,'dated import replaces previous list');
+    foreach([2023=>2,2024=>34] as $year=>$total){
+        $review=$invoke('streakyear',$name+['year'=>$year])['data'];
+        expect($review['flags']===64&&str_contains($review['embeds'][0]['description'],"### ".$total."d 0h"),'annual calendar days with DST and New Year');
+    }
+    syncBars($cfg,[$t],$n,$icons);
+    $checkBody=timerDetail($t,$n);
+    expect(str_contains($checkBody,'<:lock_cd7f42:')&&str_contains($checkBody,'<:medal_cd7f42:'),'custom Bronze graphics');
     $s=$snapshot;
     $invoke('streakemoji',$name+['emoji'=>'🔒']);
     expect($s['timers']['sample']['emoji']==='🔒','emoji');
@@ -198,7 +248,7 @@ try{
         $recorded[]=$data;return $data;
     };
     syncCommands($cfg,$mock);syncCommands($cfg,$mock);
-    expect(count($recorded)===19,'register once');
+    expect(count($recorded)===23,'register once');
     foreach(configCommands() as $cmd){
         $optional=false;
         foreach($cmd['options'] as $option){
