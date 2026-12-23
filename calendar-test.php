@@ -104,13 +104,23 @@ try{
     foreach([$memberId,'<@'.$memberId.'>','<@!'.$memberId.'>'] as $input){
         $reply=$invoke('streakstyle',$name+['keyholder'=>$input])['data'];
         $member='<@'.$memberId.'>';
-        expect(str_ends_with($reply['content'],$member)&&$reply['flags']===64,'private keyholder display');
+        expect(str_contains($reply['content'],'Keyholder · '.$member)&&$reply['flags']===64,'private keyholder display');
         $board=boardPayload($s['timers'],$n);
         $detail=$invoke('streak',$name)['data'];
         foreach([$reply,$board,$detail] as $payload)expect($payload['allowed_mentions']['parse']===[],'no mention notifications');
         foreach([$board,$detail] as $payload)expect(str_contains($payload['embeds'][0]['description'],'Keyholder · '.$member),'render keyholder name');
     }
-    expect(keyholderLabel('@everyone')===safeText('@everyone'),'literal label');
+    expect(memberLabel('@everyone')===safeText('@everyone'),'literal label');
+    $wearer='<@987654321012345678>';
+    $before=$s['timers']['sample'];
+    $reply=$invoke('streakstyle',$name+['wearer'=>$wearer])['data'];
+    expect($reply['flags']===64&&$reply['allowed_mentions']['parse']===[],'private style and no pings');
+    expect($s['timers']['sample']===($before+['wearer'=>$wearer]),'only wearer changed');
+    foreach([$reply['content'],boardPayload($s['timers'],$n)['embeds'][0]['description'],$invoke('streak',$name)['data']['embeds'][0]['description']] as $text){
+        expect(str_contains($text,'Keyholder · '.$member)&&str_contains($text,'Wearer · '.$wearer),'both roles shown');
+    }
+    $invoke('streakstyle',$name+['wearer'=>'clear']);
+    expect($s['timers']['sample']===$before,'independent clear');
     $invoke('streakstyle',$name+['theme'=>'lock','keyholder'=>'Tester']);
     $sample=$s['timers']['sample'];
     expect(str_contains(timerDetail($sample,$n),'Locked since')&&str_contains(timerDetail($sample,$n),'Tester'),'lock theme');

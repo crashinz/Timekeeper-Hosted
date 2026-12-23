@@ -65,7 +65,8 @@ function timerDetail($t,$n,$alerts=true){
     $icon=$t['emoji']??match($theme){'classic'=>$down?'⏳':'🔥','lock'=>'🔐','dark'=>'🌙',default=>'⏱️'};
     $heading='### '.$icon.'  '.label($t).'  ·  '.($paused?'Paused':($down?'Countdown':'Active'));
     $lines=[$heading,'**'.duration(amount($t,$n),$down).'** '.($down?'remaining':'elapsed')];
-    if(!empty($t['keyholder']))$lines[]='🔑 Keyholder · '.keyholderLabel($t['keyholder']);
+    if(isset($t['keyholder']))$lines[]='🔑 Keyholder · '.memberLabel($t['keyholder']);
+    if(isset($t['wearer']))$lines[]='🔒 Wearer · '.memberLabel($t['wearer']);
     if($down){
         $lines[]=progressLine($t,$n,countdownPercent($t,$n));
         if(!$paused)$lines[]='Finishes '.when($t['target']);
@@ -93,7 +94,7 @@ function helpGuide($commands){
     $groups=[[],[]];
     foreach($commands as $c)$groups[(int)isset($c['default_member_permissions'])][]='/'.$c['name'].' — '.$c['description'];
     $s="**Everyone**\n".implode("\n",$groups[0])."\n\n**Manage Server**\n".implode("\n",$groups[1]);
-    $s.="\n\n**Calendar milestones**\nAnniversaries follow the original start date and time in Eastern time. Notifications go out at 2 PM Eastern on that date. Short months use their last day. Bronze at 1 month, Silver at 2, Gold at 3, Platinum at 4–5 months and Diamond I, II and III at 6, 9 and 12 months. Special awards at 100, 365 and 1,000 elapsed days.\n\n**Personalize**\n/setstreak or /streakstyle · Classic, Metallic, Midnight or Lock & Key. Locks to key is for countdowns. Count-ups fill each month. Enter clear to hide the keyholder.\n\n**Records**\n/streakbest adds a previous best without adding a run. Auto uses completed runs. /streaklegacy previews undated durations. Record alerts follow /streaksettings.";
+    $s.="\n\n**Calendar milestones**\nAnniversaries follow the original start date and time in Eastern time. Notifications go out at 2 PM Eastern on that date. Short months use their last day. Bronze at 1 month, Silver at 2, Gold at 3, Platinum at 4–5 months and Diamond I, II and III at 6, 9 and 12 months. Special awards at 100, 365 and 1,000 elapsed days.\n\n**Personalize**\n/setstreak or /streakstyle · Classic, Metallic, Midnight or Lock & Key. Locks to key is for countdowns. Count-ups fill each month. Set keyholder and wearer separately with @mentions or names. Both appear on the dashboard without pings. Enter clear to hide either one.\n\n**Records**\n/streakbest adds a previous best without adding a run. Auto uses completed runs. /streaklegacy previews undated durations. Record alerts follow /streaksettings.";
     return privateCard($s,'📖 Timekeeper · '.count($commands).' commands');
 }
 function backupsList(){
@@ -119,7 +120,7 @@ function healthReport($s,$n){
     return privateCard($report,'🩺 Streak health');
 }
 // Let Discord render a single member reference. Free-form labels stay literal.
-function keyholderLabel($value){
+function memberLabel($value){
     if(preg_match('/^<@!?([0-9]{17,20})>$/D',$value,$match))return '<@'.$match[1].'>';
     if(preg_match('/^[0-9]{17,20}$/D',$value))return '<@'.$value.'>';
     return safeText($value);

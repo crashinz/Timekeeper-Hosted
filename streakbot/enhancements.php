@@ -1,14 +1,15 @@
 <?php
 const SPECIAL_DAYS=[100,365,1000];
 function profileFields($t){
-    return array_intersect_key($t??[],array_flip(['emoji','theme','bar','keyholder','legacyDays','manualBest']));
+    return array_intersect_key($t??[],array_flip(['emoji','theme','bar','keyholder','wearer','legacyDays','manualBest']));
 }
 function styleTimer(&$t,$o){
     foreach(['theme','bar'] as $k)if(isset($o[$k]))$t[$k]=$o[$k];
-    if(isset($o['keyholder'])){
-        $v=norm($o['keyholder']);
-        if($v===''||strtolower($v)==='clear')unset($t['keyholder']);
-        else $t['keyholder']=$v;
+    foreach(['keyholder','wearer'] as $role){
+        if(!isset($o[$role]))continue;
+        $v=norm($o[$role]);
+        if($v===''||strtolower($v)==='clear')unset($t[$role]);
+        else $t[$role]=$v;
     }
 }
 function barMode($t){
