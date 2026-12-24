@@ -11,6 +11,7 @@
 !/streakbot/check.php
 !/streakbot/commands.json
 !/streakbot/config.example.php
+!/streakbot/state.example.json
 !/streakbot/core.php
 !/streakbot/cron.php
 !/streakbot/export.php

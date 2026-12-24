@@ -2,9 +2,13 @@
 
 Keep the existing Discord endpoint and every-minute cron schedule. Download a private copy of state.json before upgrading. Upload only the files below to the private streakbot folder beside public_html. Never mirror the whole folder. Keep config.php, state.json, registered.json, backups and all other existing files. Do not rerun import.php.
 
-1. Upload keepsakes.php, enhancements.php, features.php, core.php, commands.json and cron.php in that order. The next successful minute job registers the new commands and updates changed definitions. Check /streakhelp for 38 commands.
+1. Upload keepsakes.php, enhancements.php, features.php, core.php, commands.json and cron.php in that order. The next successful minute job registers the new commands and updates changed definitions. Check /streakhelp for 40 commands.
 2. Optional private history import. Upload legacy-dates.json to the private folder. This dated list takes priority over the older legacy-days.json. Each entry has start and last as inclusive YYYY-MM-DD dates and days as a matching whole number. Run /streaklegacy with a name to preview. Choose action Apply and confirm. This replaces the imported list for that name and includes it in stats and records. Import only completed runs that do not overlap Discord history. The current timer and dated release history are unchanged. Remove the file from the host after applying if desired. The imported list remains in the timer and backups. Use action Remove to clear it from the timer.
 3. Optional profile update. Upload timekeeper.png last to request one change to the Discord bot username, avatar, application icon and description. After two or three minutes check /streakhealth. An existing server nickname can override the bot username. If Discord rejects an update, check the Bot and General Information tabs in the Developer Portal. The cron job writes profile-status.json to avoid repeated requests. Removing that status file while the PNG is present requests a retry.
+
+## Public and private lookups
+
+Use /streakp to check a timer privately or /streaksp for the active list. /streak and /streaks remain public. Emoji, rename, pause and resume replies are private. Dashboard changes remain visible. For the complete list, use /streakhelp.
 
 ## timer manager messages, reviews and previews
 

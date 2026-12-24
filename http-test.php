@@ -7,10 +7,11 @@ $cfg=['app'=>'111111111111111111','server'=>'222222222222222222','channel'=>'333
 $proc=null;
 try{
     file_put_contents($base.'config.php','<?php return '.var_export($cfg,true).';');
-    file_put_contents($base.'state.json','{"timers":[],"board":{"enabled":false}}');
+    if(!copy($base.'state.example.json',$base.'state.json'))throw new Exception('Missing starter state');
     $socket=stream_socket_server('tcp://127.0.0.1:0');
     $addr=stream_socket_get_name($socket,false); fclose($socket);
-    $proc=proc_open([PHP_BINARY,'-d','extension=sodium','-d','extension=mbstring','-S',$addr,'-t',__DIR__.'/public_html'],[1=>['file','NUL','w'],2=>['file','NUL','w']],$pipes);
+    $null=PHP_OS_FAMILY==='Windows'?'NUL':'/dev/null';
+    $proc=proc_open([PHP_BINARY,'-d','extension=sodium','-d','extension=mbstring','-S',$addr,'-t',__DIR__.'/public_html'],[1=>['file',$null,'w'],2=>['file',$null,'w']],$pipes);
     usleep(650000);
     $post=function($type,$valid=true)use($addr,$cfg,$pair){
         $body=json_encode(['application_id'=>$cfg['app'],'guild_id'=>$cfg['server'],'channel_id'=>$cfg['channel'],'type'=>$type,'member'=>['user'=>['id'=>'me'],'permissions'=>'0'],'id'=>(string)$type,'data'=>['name'=>'streakhelp']]);

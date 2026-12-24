@@ -98,9 +98,17 @@ function privateCard($s,$title){
 }
 function helpGuide($commands){
     $groups=[[],[],[]];
-    foreach($commands as $c)$groups[in_array($c['name'],MESSAGE_COMMANDS,true)?2:(int)isset($c['default_member_permissions'])][]='/'.$c['name'].' — '.$c['description'];
-    $s="**Everyone**\n".implode("\n",$groups[0])."\n\n**Manage Server**\n".implode("\n",$groups[1])."\n\n**Assigned keyholder**\n".implode("\n",$groups[2]);
-    $s.="\n\n**Calendar milestones**\nAnniversaries follow the original start date and time in Eastern time. Notifications go out at 2 PM Eastern on that date. Short months use their last day. Bronze at 1 month, Silver at 2, Gold at 3, Platinum at 4–5 months and Diamond I, II and III at 6, 9 and 12 months. Special awards at 100, 365 and 1,000 elapsed days.\n\n**Personalize**\n/setstreak or /streakstyle · Classic, Metallic, Midnight, Lock & Key or Burgundy & Gold. Locks to key is for countdowns. Count-ups fill each month. Set keyholder and wearer separately with @mentions or names. Both appear on the dashboard without pings. Enter clear to hide either one.\n\n**Records**\n/streakbest adds a previous best without adding a run. Auto uses completed runs. /streaklegacy previews undated durations. Record alerts follow /streaksettings.";
+    $public=['streak','streaks','streakstats','streakrecord','streakhistory','streakcompare','setstreak'];
+    foreach($commands as $c){
+        $name=$c['name'];
+        $holder=in_array($name,MESSAGE_COMMANDS,true);
+        $group=$holder?2:(int)isset($c['default_member_permissions']);
+        $icon=$holder?'🔑':(in_array($name,$public,true)?'👥':'🔒');
+        $desc=preg_replace('/^(Public|Private|Keyholder) · /u','',$c['description']);
+        $groups[$group][]=$icon.' /'.$name.' — '.$desc;
+    }
+    $s="👥 Public reply · 🔒 Private reply · 🔑 Keyholder only (private)\nChanges to the dashboard and scheduled announcements remain visible in the channel.\n\n**Everyone**\n".implode("\n",$groups[0])."\n\n**Manage Server**\n".implode("\n",$groups[1])."\n\n**Assigned keyholder**\n".implode("\n",$groups[2]);
+    $s.="\n\n**Calendar milestones**\nAnniversaries follow the original start date and time in Eastern time. Notifications go out at 2 PM Eastern on that date. Short months use their last day. Bronze at 1 month, Silver at 2, Gold at 3, Platinum at 4–5 months and Diamond I, II and III at 6, 9 and 12 months. Special awards at 100, 365 and 1,000 elapsed days.\n\n**Personalize**\n/setstreak or /streakstyle · Classic, Metallic, Midnight, Lock & Key or Burgundy & Gold. Locks to key is for countdowns. Count-ups fill each month. Set keyholder and wearer separately with @mentions or names. Both appear on the dashboard without pings. Enter clear to hide either one.\n\n**Records**\n/streakbest adds a previous best without adding a run. Auto uses completed runs. /streaklegacy previews imported runs. Record alerts follow /streaksettings.";
     $s.="\n\n**Keyholder messages**\nUse a Discord @mention for the keyholder. Only that person can write or review messages. Omit message to read one, or enter clear to remove it. Choose a month number or 100, 365 or 1,000 days for a 2 PM ET announcement. Messages apply to the current run.";
     return privateCard($s,'📖 Timekeeper · '.count($commands).' commands');
 }

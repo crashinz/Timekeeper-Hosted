@@ -16,11 +16,9 @@ function discordRequest($cfg,$method,$route,$body=null){
     return $r;
 }
 function syncCommands($cfg,$request){
-    // Help order can change independently of which original commands stay untouched.
-    $unchanged=['streakhelp','dashboard','editstreak','renamestreak','undostop','deletehistory',
-        'streak','streaks','stopstreak','pausestreak','resumestreak','deletestreak'];
-    $new=array_diff_key(configCommands(),array_flip($unchanged));
-    if(count($new)!==26)throw new Exception('Finish uploading commands.json');
+    // A fresh application has no existing commands. Upsert only this bot's definitions.
+    $new=configCommands();
+    if(count($new)!==40)throw new Exception('Finish uploading commands.json');
     $hash=versionOf([$cfg['app'],$cfg['server'],$new]);
     $file=__DIR__.'/registered.json';
     $done=is_file($file)?decodeFile($file):[];

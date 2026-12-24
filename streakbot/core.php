@@ -94,7 +94,7 @@ function executeCommand(&$state,$i,$cfg,$n){
     $name=norm($o['name']??''); $key=mb_strtolower($name);
     $t=$timers[$key]??null; $h=$t['history']??[];
     // Reuse the public command for identical options, autocomplete and output.
-    $privateReports=['streakstatsp'=>'streakstats','streakrecordp'=>'streakrecord',
+    $privateReports=['streakp'=>'streak','streaksp'=>'streaks','streakstatsp'=>'streakstats','streakrecordp'=>'streakrecord',
         'streakhistoryp'=>'streakhistory','streakcomparep'=>'streakcompare'];
     if(isset($privateReports[$cmd])){
         $i['data']['name']=$privateReports[$cmd];
@@ -199,7 +199,7 @@ function executeCommand(&$state,$i,$cfg,$n){
         elseif(preg_match('/^<a?:[a-zA-Z0-9_]{2,32}:\d{17,20}>$/D',$icon)||
             (preg_match('/^\X$/uD',$icon)&&preg_match('/[\p{So}\x{1F1E6}-\x{1FAFF}\x{20E3}]/u',$icon)))$timers[$key]['emoji']=$icon;
         else return quiet('Choose a single emoji, a Discord custom emoji, or reset.');
-        return card(($timers[$key]['emoji']??'Default icon').' · '.label($t));
+        return privateCard(($timers[$key]['emoji']??'Default icon') . ' · '.label($t),'Timer emoji');
     }
     if($cmd==='addtime'||$cmd==='subtracttime'){
         if(!active($t,$n))return quiet('Choose an active timer.');
@@ -227,7 +227,7 @@ function executeCommand(&$state,$i,$cfg,$n){
         $new=norm($o['new_name']); $k=mb_strtolower($new);
         if($new===''||($k!==$key&&isset($timers[$k])))return quiet('Choose an unused name.');
         unset($timers[$key]); $t['name']=$new; $timers[$k]=$t;
-        return card('Renamed the timer and its history to '.label($t));
+        return privateCard('Renamed the timer and its history to '.label($t),'Timer renamed');
     }
     if($cmd==='deletehistory'){
         $idx=$o['run']-1;
@@ -300,5 +300,5 @@ function executeCommand(&$state,$i,$cfg,$n){
         $t['started']??=$t['target']; $t['target']+=$n-$t['pausedAt']; unset($t['pausedAt']);
     }else return quiet('Timer already in that state.');
     $timers[$key]=$t;
-    return card(statusLine($t,$n));
+    return privateCard(statusLine($t,$n),'⏱️ Timekeeper');
 }

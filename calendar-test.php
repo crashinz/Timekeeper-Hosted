@@ -227,17 +227,23 @@ try{
     expect($s['timers']['sample']['emoji']==='🔒','emoji persisted');
     expect(str_contains($invoke('streakcompare',$name)['data']['embeds'][0]['description'],'shorter'),'comparison');
     $guide=explode("\n",helpGuide(configCommands())['data']['embeds'][0]['description']);
-    foreach(['streakstats','streakrecord','streakhistory','streakcompare'] as $report){
+    foreach(['streak','streaks','streakstats','streakrecord','streakhistory','streakcompare'] as $report){
         $opts=$name+match($report){'streakhistory'=>['page'=>1],'streakcompare'=>['run'=>1],default=>[]};
         $pub=$invoke($report,$opts,true,false)['data'];
         $priv=$invoke($report.'p',$opts,true,false)['data'];
         expect(isset($pub['embeds'])&&!isset($pub['flags'])&&$priv===($pub+['flags'=>64]),$report.' visibility and matching results');
-        $line=array_search('/'.$report.' — '.configCommands()[$report]['description'],$guide,true);
-        expect($line!==false&&str_starts_with($guide[$line+1],'/'.$report.'p — Private'),$report.' paired in help');
+        $line=array_search('👥 /'.$report.' — '.str_replace('Public · ','',configCommands()[$report]['description']),$guide,true);
+        expect($line!==false&&str_starts_with($guide[$line+1],'🔒 /'.$report.'p — '),$report.' paired in help');
         expect(configCommands()[$report]['options']===configCommands()[$report.'p']['options'],'identical report options');
     }
     expect($invoke('streaklog')['data']['flags']===64,'private log');
     expect($invoke('streakhealth')['data']['flags']===64,'private health');
+    $beforeChanges=$s;
+    foreach(['pausestreak'=>[], 'resumestreak'=>[], 'streakemoji'=>['emoji'=>'🔥'], 'renamestreak'=>['new_name'=>'Renamed']] as $action=>$extra){
+        $result=$invoke($action,$name+$extra)['data'];
+        expect(isset($result['embeds'])&&$result['flags']===64,'private success for '.$action);
+    }
+    $s=$beforeChanges;
     $invoke('streaksettings',['compact'=>true,'anniversaries'=>false]);
     $s['board']['id']='different';
     $invoke('streakrestore',['backup'=>array_key_first(backupsList())]);
@@ -258,7 +264,14 @@ try{
         $recorded[]=$data;return $data;
     };
     syncCommands($cfg,$mock);syncCommands($cfg,$mock);
-    expect(count($recorded)===26,'register once');
+    expect(array_column($recorded,'name')===array_keys(configCommands()),'register all commands exactly once');
+    $fresh=decodeFile(__DIR__.'/streakbot/state.example.json');
+    expect($fresh['timers']===[]&&$fresh['board']['enabled']===false,'clean installation');
+    $s=$fresh;
+    $start=$invoke('setstreak',['name'=>'Example','direction'=>'up'])['data'];
+    expect(isset($start['embeds'])&&!isset($start['flags']),'public first timer');
+    expect($invoke('streakp',['name'=>'Example'],true,false)['data']['flags']===64,'first timer private lookup');
+    expect($invoke('streaksp',[],true,false)['data']['flags']===64,'first private list');
     foreach(configCommands() as $cmd){
         $optional=false;
         foreach($cmd['options'] as $option){
