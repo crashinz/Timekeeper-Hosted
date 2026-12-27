@@ -4,17 +4,17 @@ For a fresh installation on any compatible PHP host, follow README.md instead. D
 
 Keep your Desktop Streakbot and the private GitHub copy. Leave the Discord Interactions Endpoint URL empty until step 5. Use the same Discord application so the 16 registered commands and avatar carry over. The live cron job registers all 45 commands, including updates to matching names.
 
-1. Verify the website has HTTPS and PHP 8.1 or newer with sodium, mbstring and curl in both web and CLI PHP. In PHP hosting File Manager open the domain directory that contains public_html. Use the two directories in the repository as shown below. Keep the private directory outside public_html.
+1. Verify the website has HTTPS and PHP 8.1 or newer with sodium, mbstring and curl in both web and CLI PHP. In your hosting file manager open the domain directory that contains public_html. Use the two directories in the repository as shown below. Keep the private directory outside public_html.
 
     domain folder
         public_html/streakbot/index.php    public
         streakbot/                          private code and data
 
-Only index.php belongs under the website. Keep the private folder outside all web roots. If you can't access the parent folder, stop and check with PHP hosting. Don't overwrite existing files. The site must allow PHP access to this sibling directory.
+Only index.php belongs under the website. Keep the private folder outside all web roots. If you can't access the parent folder, stop and check with your provider. Don't overwrite existing files. The site must allow PHP access to this sibling directory.
 
 2. In the private folder copy config.example.php to config.php. Fill in Application ID and Public Key from Discord Developer Portal > General Information, server ID and channel ID from Discord Developer Mode, and the bot token. Leave live false. Never share config.php or put it in GitHub. If you no longer have the token, do not reset it while the desktop bot is still needed. Resetting it invalidates the Windows copy's token and requires running Setup.cmd again.
 
-3. Copy the latest timers.json and dashboard-<channel ID>.json from Desktop/Streakbot directly into the private folder. Do not upload settings.xml or bot.log. Avoid changing streaks during final transfer. Run these PHP scripts once, in order, using the private path in PHP hosting's PHP cron form or the hosting terminal. If using temporary cron jobs, remove each after it finishes.
+3. Copy the latest timers.json and dashboard-<channel ID>.json from Desktop/Streakbot directly into the private folder. Do not upload settings.xml or bot.log. Avoid changing streaks during final transfer. Run these PHP scripts once, in order, using the private path in your host’s PHP scheduler or the hosting terminal. If using temporary cron jobs, remove each after it finishes.
     import.php    Imports the two files into state.json only in setup mode when no state exists.
     check.php     Checks CLI extensions, Discord channel and dashboard ownership without posting.
 If the domain folder is domains/example.com and the PHP cron prefix ends at your account home, use domains/example.com/streakbot/check.php, replacing example.com with the real domain. Verify the actual prefix shown by hPanel.

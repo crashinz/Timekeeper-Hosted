@@ -174,7 +174,7 @@ function progressTarget($t,$n){
     return 'toward '.monthsText($next);
 }
 
-// Native 128 px assets, drawn without GD or additional Hostinger extensions.
+// Native 128 px assets, drawn without GD or extra extensions.
 function emblemImage($key){
     [$shape,$hex]=explode('_',$key,2);
     $metal=hexdec($hex);$pixels='';

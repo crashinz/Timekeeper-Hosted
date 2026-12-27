@@ -21,7 +21,7 @@ function runCheck($file,$now,$probe){
 if(realpath($_SERVER['SCRIPT_FILENAME'])===__FILE__){
     runCheck(__DIR__.'/streakbot-preflight-state-v1.json',time(),function(){
         $ch=curl_init('https://discord.com/api/v10/gateway');
-        curl_setopt_array($ch,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>10,CURLOPT_USERAGENT=>'DiscordBot (https://github.com/crashinz/StreakBot-Hostinger, 1.0)']);
+        curl_setopt_array($ch,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>10,CURLOPT_USERAGENT=>'DiscordBot (https://github.com/crashinz/Timekeeper-Hosted, 1.0)']);
         $raw=curl_exec($ch);
         $code=curl_getinfo($ch,CURLINFO_RESPONSE_CODE);
         if($raw===false)return 'CHECK curl '.curl_errno($ch);
