@@ -2,18 +2,23 @@
 require_once __DIR__.'/keepsakes.php';
 const SPECIAL_DAYS=[100,365,1000];
 function profileFields($t){
-    return array_intersect_key($t??[],array_flip(['emoji','theme','bar','keyholder','wearer','legacyDays','legacyDates','manualBest']));
+    return array_intersect_key($t??[],array_flip(['emoji','theme','bar','keyholder','wearer','keyholder_title','wearer_title','envelopes','celebration','lifetimeAward','legacyDays','legacyDates','manualBest']));
 }
 function styleTimer(&$t,$o){
     foreach(['theme','bar'] as $k)if(isset($o[$k]))$t[$k]=$o[$k];
     $oldHolder=holderId($t);
     foreach(['keyholder','wearer'] as $role){
+        $title=$role.'_title';
+        if(isset($o[$title])){
+            $v=norm($o[$title]);
+            if($v===''||strtolower($v)==='reset')unset($t[$title]);else $t[$title]=$v;
+        }
         if(!isset($o[$role]))continue;
         $v=norm($o[$role]);
         if($v===''||strtolower($v)==='clear')unset($t[$role]);
         else $t[$role]=$v;
     }
-    if(holderId($t)!==$oldHolder)unset($t['letters'],$t['previous']['letters']);
+    if(holderId($t)!==$oldHolder)unset($t['letters'],$t['envelopes'],$t['celebration'],$t['previous']['letters'],$t['previous']['envelopes']);
 }
 function barMode($t){
     $mode=$t['bar']??'auto';
@@ -37,6 +42,7 @@ function barKeys($t,$n){
 }
 function progressLine($t,$n,$pct){
     $filled=intdiv($pct,10);
+    $key=customIcon('key_'.barColor($t,$n),'🔑');
     $lock=customIcon('lock_'.barColor($t,$n),'🔒');
     [$on,$off]=match(barMode($t)){
         'locks'=>[$lock,'⚫'],'classic'=>['🟩','⬜'],'minimal'=>['━','┄'],default=>['▰','▱']
@@ -48,8 +54,8 @@ function progressLine($t,$n,$pct){
         if(isset($icons[$a],$icons[$b]))[$on,$off]=["<:$a:".$icons[$a].'>',"<:$b:".$icons[$b].'>'];
     }
     $bar=str_repeat($on,$filled).str_repeat($off,10-$filled);
-    if(barMode($t)==='locks')$bar.=' 🔑';
-    elseif(barMode($t)==='metal')$bar=$lock.' '.$bar.($t['down']?' 🔑':'');
+    if(barMode($t)==='locks')$bar.=' '.$key;
+    elseif(barMode($t)==='metal')$bar=$lock.' '.$bar.($t['down']?' '.$key:'');
     return $bar.'  **'.$pct.'% '.($t['down']?'complete':progressTarget($t,$n)).'**';
 }
 // Draw one brushed-metal segment at Discord's native emoji size without requiring GD.
@@ -83,7 +89,9 @@ function syncBars($cfg,$timers,$n,$request){
     foreach($timers as $t){
         if(!active($t,$n))continue;
         $color=$t['down']?'7385ff':sprintf('%06x',tierColor(calendarInfo($t,$n)[0]));
-        foreach([$color,'e8b95c'] as $metal){
+        $needed['tk_glint']=true;
+        foreach(array_unique([$color,'e8b95c',barColor($t,$n)]) as $metal){
+            $needed['key_'.$metal]=true;
             $needed['tk_'.$metal]=true;
             $needed['lock_'.$metal]=true;
         }
@@ -100,7 +108,7 @@ function syncBars($cfg,$timers,$n,$request){
     if(!is_array($items))throw new Exception('Unable to list timer icons');
     $known=array_column($items,'id','name');
     foreach($missing as $key=>$_){
-        $id=$known[$key]??($request('POST',$route,['name'=>$key,'image'=>str_starts_with($key,'tk_')?segmentImage($key):emblemImage($key)])['id']??null);
+        $id=$known[$key]??($request('POST',$route,['name'=>$key,'image'=>iconImage($key)])['id']??null);
         if(!$id)throw new Exception('Missing timer icon');
         $cache[$key]=$id;
         atomic($file,$cache);
@@ -160,6 +168,7 @@ function recordCommand(&$t,$cmd,$o,$n,$confirmed,$ask){
             $t['manualBest']=$ms;
         }else return quiet('Enter a positive duration or choose automatic history.');
     }
+    if($cmd==='streaklegacy')$t['lifetimeAward']=lifetimeLevel(intdiv(lifetimeMs($t,$n),DAY));
     if(active($t,$n)&&!$t['down'])$t['beat']=recordMs($t)!==null&&amount($t,$n)>=recordMs($t)+1000;
     return quiet('Updated '.label($t).' · Best '.(recordMs($t)===null?'—':duration(recordMs($t))).'. No old announcements replayed.');
 }

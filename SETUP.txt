@@ -2,7 +2,7 @@ Timekeeper | Migration from the Windows bot
 
 For a fresh installation on any compatible PHP host, follow README.md instead. Do not copy state.example.json over live data.
 
-Keep your Desktop Streakbot and the private GitHub copy. Leave the Discord Interactions Endpoint URL empty until step 5. Use the same Discord application so the 16 registered commands and avatar carry over. The live cron job registers all 40 commands, including updates to matching names.
+Keep your Desktop Streakbot and the private GitHub copy. Leave the Discord Interactions Endpoint URL empty until step 5. Use the same Discord application so the 16 registered commands and avatar carry over. The live cron job registers all 45 commands, including updates to matching names.
 
 1. Verify the website has HTTPS and PHP 8.1 or newer with sodium, mbstring and curl in both web and CLI PHP. In PHP hosting File Manager open the domain directory that contains public_html. Use the two directories in the repository as shown below. Keep the private directory outside public_html.
 

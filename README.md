@@ -88,7 +88,7 @@ In a cron editor that accepts complete lines, use the following with your paths:
 
 In cPanel, Plesk or a similar control panel with separate schedule fields, choose every minute and enter only the command after the five stars. Use the PHP script task type when the panel supplies the PHP executable. Never use a public URL for cron.
 
-Set `'live'=>true` in the private `config.php`. On the first successful runs the scheduler registers all 40 server commands. Registration resumes after interruptions. Allow a few minutes, then try these in the configured channel.
+Set `'live'=>true` in the private `config.php`. On the first successful runs the scheduler registers all 45 server commands. Registration resumes after interruptions. Allow a few minutes, then try these in the configured channel.
 
 1. `/streakhelp` privately lists all commands. `/streakhealth` checks the scheduler and backups for a server manager.
 2. `/setstreak name:Example direction:Count up` starts a timer **publicly**. Use a test name and a channel where posting is appropriate.

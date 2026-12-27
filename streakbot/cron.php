@@ -18,7 +18,7 @@ function discordRequest($cfg,$method,$route,$body=null){
 function syncCommands($cfg,$request){
     // A fresh application has no existing commands. Upsert only this bot's definitions.
     $new=configCommands();
-    if(count($new)!==40)throw new Exception('Finish uploading commands.json');
+    if(count($new)!==45)throw new Exception('Finish uploading commands.json');
     $hash=versionOf([$cfg['app'],$cfg['server'],$new]);
     $file=__DIR__.'/registered.json';
     $done=is_file($file)?decodeFile($file):[];
@@ -42,7 +42,7 @@ function notice($t,$n,$prefs=[]){
     if($t['down']){
         if($t['target']>$n||!empty($t['notified']))return null;
         $t['notified']=true;
-        return [$t,view(statusLine($t,$n)."\n".progressLine($t,$n,100),'⏰ Countdown complete',0x7385ff)];
+        return [$t,view(statusLine($t,$n)."\n".progressLine($t,$n,100).noteLines($t,'finish'),'⏰ Countdown complete',0x7385ff)];
     }
     [$m,$last]=calendarInfo($t,$n,true);
     $next=score($t,$n);$lines=[];$now=eastern($n);
@@ -77,6 +77,7 @@ function notice($t,$n,$prefs=[]){
             $lines[]='**'.number_format($d).' days** · '.($now<$date?'Coming up at ':'Reached at ').$date->format('g:i A').' ET';
         }
     }
+    if($lines)$lines[0]=sparkle().' '.$lines[0];
     $silent=false;
     if(empty($t['beat'])&&$next['beat']&&($prefs['records']??true)){
         if(!$lines){$title='🏆 New personal best!';$silent=true;}
@@ -93,7 +94,8 @@ function boardPayload($timers,$n,$compact=false,$alerts=true){
     $groups=[];$count=0;$size=0;
     foreach($rows as $t){
         $color=timerColor($t,$n);
-        $line=$compact?($t['emoji']??($t['down']?'⏳':'🔥')).' '.statusLine($t,$n).noteLines($t,'board'):timerDetail($t,$n,$alerts);
+        $line=$compact?themeIcon($t,$n).' '.statusLine($t,$n).noteLines($t,'board'):timerDetail($t,$n,$alerts);
+        if($compact&&($banner=anniversaryBanner($t,$n)))$line.="\n".$banner;
         $chunk=(isset($groups[$color])?"\n\n":'').$line;
         $length=units($chunk);
         if((count($groups)>=10&&!isset($groups[$color]))||$count>=12||$size+$length>5700||units($groups[$color]??'')+$length>3850)break;
@@ -112,6 +114,7 @@ function boardPayload($timers,$n,$compact=false,$alerts=true){
         if(!$out['embeds'])$card['title']='Live timers';
         $out['embeds'][]=$card;
     }
+    $out['components']=dashboardButtons($rows,$n);
     return $out;
 }
 function dashboard($b,$msg,$request,$save,$n){
@@ -156,6 +159,8 @@ function dashboard($b,$msg,$request,$save,$n){
 function tick($request,$n){
     $state=transaction(fn($s)=>$s);
     snapshot($state,true);
+    scheduledExtras($state,$request,$n);
+    $state=transaction(fn($s)=>$s);
     foreach($state['timers'] as $k=>$t){
         $event=notice($t,$n,preferences($state));
         if(!$event)continue;

@@ -46,7 +46,7 @@ function interaction($i,$cfg){
         if(isset($s['seen'][$id]))return quiet('Already handled.');
         $out=respond($s,$i,$cfg,$n);
         if($i['type']!==4)$s['seen'][$id]=$n+600000;
-        if($i['type']===3){
+        if($i['type']===3&&preg_match('/^(yes|no):/',$i['data']['custom_id']??'')){
             $out['type']=7; unset($out['data']['flags']);
             $out['data']+=['components'=>[],'content'=>null];
         }
