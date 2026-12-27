@@ -5,11 +5,18 @@ const HOLIDAYS=[
     'christmas'=>['🎄 Christmas',0x238457],
     'newyear'=>['🥂 New Year',0xDCAA48]
 ];
-function displayTheme($t,$n){
+function baseTheme($t){
     $theme=$t['theme']??'metal';
-    if($theme!=='seasonal')return $theme;
+    return $theme==='seasonal'?'metal':$theme;
+}
+function seasonalEnabled($t){
+    return $t['seasonal']??(($t['theme']??'')==='seasonal');
+}
+function displayTheme($t,$n){
+    $theme=baseTheme($t);
+    if(!seasonalEnabled($t))return $theme;
     return match(eastern($n)->format('m-d')){
-        '02-14'=>'valentine','12-24','12-25'=>'christmas','12-31','01-01'=>'newyear',default=>'metal'
+        '02-14'=>'valentine','12-24','12-25'=>'christmas','12-31','01-01'=>'newyear',default=>$theme
     };
 }
 function roleTitle($t,$role){

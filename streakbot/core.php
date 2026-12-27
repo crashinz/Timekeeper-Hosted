@@ -185,7 +185,8 @@ function executeCommand(&$state,$i,$cfg,$n){
     if($cmd==='streakstyle'){
         styleTimer($timers[$key],$o);
         $v=$timers[$key];
-        return quiet('Theme · '.($v['theme']??'metal').' · Bar · '.barMode($v)."\n🔑 ".roleTitle($v,'keyholder')." · ".memberLabel($v['keyholder']??'hidden')
+        return quiet('Theme · '.THEMES[baseTheme($v)].' · Seasonal · '.(seasonalEnabled($v)?'On':'Off')
+            ."\nShowing now · ".THEMES[displayTheme($v,$n)].' · Bar · '.barMode($v,$n)."\n🔑 ".roleTitle($v,'keyholder')." · ".memberLabel($v['keyholder']??'hidden')
             ."\n🔒 ".roleTitle($v,'wearer')." · ".memberLabel($v['wearer']??'hidden'));
     }
     if($cmd==='streakcompare')return compareRuns($t,$o['run']??null,$n);

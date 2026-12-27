@@ -2,10 +2,19 @@
 require_once __DIR__.'/keepsakes.php';
 const SPECIAL_DAYS=[100,365,1000];
 function profileFields($t){
-    return array_intersect_key($t??[],array_flip(['emoji','theme','bar','keyholder','wearer','keyholder_title','wearer_title','envelopes','celebration','lifetimeAward','legacyDays','legacyDates','manualBest']));
+    return array_intersect_key($t??[],array_flip(['emoji','theme','seasonal','bar','keyholder','wearer','keyholder_title','wearer_title','envelopes','celebration','lifetimeAward','legacyDays','legacyDates','manualBest']));
 }
 function styleTimer(&$t,$o){
-    foreach(['theme','bar'] as $k)if(isset($o[$k]))$t[$k]=$o[$k];
+    // Keep older Discord clients and saved seasonal profiles working.
+    if(($t['theme']??'')==='seasonal'){
+        $t['seasonal']=seasonalEnabled($t);
+        $t['theme']='metal';
+    }
+    if(($o['theme']??'')==='seasonal'){
+        unset($o['theme']);
+        $o['seasonal']??=true;
+    }
+    foreach(['theme','seasonal','bar'] as $k)if(isset($o[$k]))$t[$k]=$o[$k];
     $oldHolder=holderId($t);
     foreach(['keyholder','wearer'] as $role){
         $title=$role.'_title';
@@ -20,10 +29,10 @@ function styleTimer(&$t,$o){
     }
     if(holderId($t)!==$oldHolder)unset($t['letters'],$t['envelopes'],$t['celebration'],$t['previous']['letters'],$t['previous']['envelopes']);
 }
-function barMode($t){
+function barMode($t,$n){
     $mode=$t['bar']??'auto';
     if($mode!=='auto')return $mode;
-    return match($t['theme']??'metal'){
+    return match(displayTheme($t,$n)){
         'classic'=>'classic','dark'=>'minimal','lock'=>$t['down']?'locks':'metal',default=>'metal'
     };
 }
@@ -34,7 +43,7 @@ function countdownPercent($t,$n){
     return $left===0?100:max(0,min(99,(int)floor(100*(1-$left/$total))));
 }
 function barColor($t,$n){
-    return ($t['theme']??'')==='burgundy'?'e8b95c':sprintf('%06x',timerColor($t,$n));
+    return displayTheme($t,$n)==='burgundy'?'e8b95c':sprintf('%06x',timerColor($t,$n));
 }
 function barKeys($t,$n){
     $color=barColor($t,$n);
@@ -44,18 +53,18 @@ function progressLine($t,$n,$pct){
     $filled=intdiv($pct,10);
     $key=customIcon('key_'.barColor($t,$n),'🔑');
     $lock=customIcon('lock_'.barColor($t,$n),'🔒');
-    [$on,$off]=match(barMode($t)){
+    [$on,$off]=match(barMode($t,$n)){
         'locks'=>[$lock,'⚫'],'classic'=>['🟩','⬜'],'minimal'=>['━','┄'],default=>['▰','▱']
     };
-    if(barMode($t)==='metal'){
+    if(barMode($t,$n)==='metal'){
         $path=__DIR__.'/bar-icons.json';
         $icons=is_file($path)?json_decode(file_get_contents($path),true):[];
         [$a,$b]=barKeys($t,$n);
         if(isset($icons[$a],$icons[$b]))[$on,$off]=["<:$a:".$icons[$a].'>',"<:$b:".$icons[$b].'>'];
     }
     $bar=str_repeat($on,$filled).str_repeat($off,10-$filled);
-    if(barMode($t)==='locks')$bar.=' '.$key;
-    elseif(barMode($t)==='metal')$bar=$lock.' '.$bar.($t['down']?' '.$key:'');
+    if(barMode($t,$n)==='locks')$bar.=' '.$key;
+    elseif(barMode($t,$n)==='metal')$bar=$lock.' '.$bar.($t['down']?' '.$key:'');
     return $bar.'  **'.$pct.'% '.($t['down']?'complete':progressTarget($t,$n)).'**';
 }
 // Draw one brushed-metal segment at Discord's native emoji size without requiring GD.

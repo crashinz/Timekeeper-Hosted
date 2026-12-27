@@ -192,6 +192,28 @@ try{
     expect(!str_contains(timerDetail($t,stamp('2026-12-31 00:01')),'months today'),'anniversary ends at midnight');
     foreach(['2026-12-25'=>'christmas','2027-01-01'=>'newyear','2027-02-14'=>'valentine','2027-03-01'=>'metal'] as $d=>$key)
         expect(displayTheme(['theme'=>'seasonal'],stamp($d))===$key,'seasonal theme '.$d);
+    $sample=fixture('2026-10-01')+['theme'=>'lock'];
+    styleTimer($sample,['seasonal'=>true]);
+    foreach(['2026-12-23 23:59'=>'lock','2026-12-24 00:00'=>'christmas','2026-12-25 23:59'=>'christmas',
+        '2026-12-26 00:00'=>'lock','2026-12-31'=>'newyear','2027-01-01'=>'newyear','2027-01-02'=>'lock',
+        '2027-02-14'=>'valentine','2027-02-15'=>'lock'] as $date=>$theme)
+        expect(displayTheme($sample,stamp($date))===$theme,'holiday boundary '.$date);
+    styleTimer($sample,['theme'=>'burgundy']);
+    expect(barColor($sample,stamp('2026-12-25'))==='238457'&&barColor($sample,stamp('2026-12-26'))==='e8b95c','restore changed theme');
+    $run=fixture('2026-10-01')+['theme'=>'lock'];
+    $initial=['board'=>[],'timers'=>['sample'=>$run]];
+    atomic($dir.'/state.json',$initial);
+    $request=['key'=>'sample','target'=>$run['target']];
+    atomic($dir.'/seasonal-once.json',['target'=>1]+$request);
+    enableSeasonalOnce($n);
+    expect(decodeFile($dir.'/state.json')===$initial&&is_file($dir.'/seasonal-skipped.json'),'skip different session');
+    atomic($dir.'/seasonal-once.json',$request);
+    enableSeasonalOnce($n);
+    expect(decodeFile($dir.'/state.json')['timers']['sample']===($run+['seasonal'=>true])&&is_file($dir.'/seasonal-enabled.json'),'activate specific session');
+    transaction(function(&$s){$s['timers']['sample']['seasonal']=false;});
+    atomic($dir.'/seasonal-once.json',$request);
+    enableSeasonalOnce($n);
+    expect(!decodeFile($dir.'/state.json')['timers']['sample']['seasonal'],'respect opt out');
     expect(str_contains(sparkle(),'<a:tk_glint:'),'animated achievement');
     foreach(SPECIAL_DAYS as $d){
         $alert=(int)eastern($t['target']+$d*DAY)->setTime(14,0)->format('Uv');
@@ -254,9 +276,13 @@ try{
     $edited=$s['timers']['sample'];
     $body=timerDetail($edited,$n);
     expect(str_contains($body,'Welcome')&&!str_contains($body,'surprise'),'only dashboard message visible');
+    $response=$invoke('streakstyle',$name+['seasonal'=>true])['data'];
+    expect($response['flags']===64&&str_contains($response['content'],'Seasonal · On')&&$s['timers']['sample']===($edited+['seasonal'=>true]),'private toggle only');
+    $invoke('streakstyle',$name+['seasonal'=>false]);
+    expect(!seasonalEnabled($s['timers']['sample']),'disable switch');
     $beforePreview=$s['timers'];
     $preview=$invoke('streakpreview',$name)['data'];
-    expect($beforePreview===$s['timers']&&$preview['flags']===64&&count($preview['embeds'])===9,'private theme gallery');
+    expect($beforePreview===$s['timers']&&$preview['flags']===64&&count($preview['embeds'])===8,'private theme gallery');
     expect(!str_contains(json_encode($preview),'surprise'),'no spoilers');
     $full=$invoke('streakpreview',$name+['theme'=>'burgundy'])['data'];
     expect($full['embeds'][0]['color']===0xA32850&&str_contains($full['embeds'][0]['description'],'% toward Silver'),'burgundy full preview');

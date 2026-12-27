@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__.'/extras.php';
-const THEMES=['seasonal'=>'Seasonal','valentine'=>'Valentine’s Day','christmas'=>'Christmas','newyear'=>'New Year','classic'=>'Classic','metal'=>'Metallic','dark'=>'Midnight','lock'=>'Lock & Key','burgundy'=>'Burgundy & Gold'];
+const THEMES=['valentine'=>'Valentine’s Day','christmas'=>'Christmas','newyear'=>'New Year','classic'=>'Classic','metal'=>'Metallic','dark'=>'Midnight','lock'=>'Lock & Key','burgundy'=>'Burgundy & Gold'];
 const MESSAGE_COMMANDS=['keymessage','milestonemessage','envelope','celebration'];
 
 function holderId($t){
@@ -65,7 +65,7 @@ function themePreview($t,$o,$n,$alerts){
     $out=['flags'=>64,'allowed_mentions'=>['parse'=>[]],'embeds'=>[]];
     foreach(THEMES as $key=>$title){
         if(isset($o['theme'])&&$o['theme']!==$key)continue;
-        $copy=$t;$copy['theme']=$key;$copy['bar']=$o['bar']??'auto';
+        $copy=$t;$copy['seasonal']=false;$copy['theme']=$key;$copy['bar']=$o['bar']??'auto';
         if(!$copy['down']&&$copy['bar']==='locks')return quiet('The locks bar requires a countdown.');
         if(isset($o['theme']))$body=timerDetail($copy,$n,$alerts);
         else{

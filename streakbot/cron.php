@@ -15,6 +15,26 @@ function discordRequest($cfg,$method,$route,$body=null){
     if($code<200||$code>=300)throw new Exception("Discord HTTP $code",($r['code']??$code));
     return $r;
 }
+// Optional private deployment request. Match the exact count-up run, never a replacement.
+function enableSeasonalOnce($n){
+    $path=__DIR__.'/seasonal-once.json';
+    if(!is_file($path))return;
+    try{
+        $req=decodeFile($path);
+        $ok=transaction(function(&$s)use($req,$n){
+            $key=$req['key']??null;
+            $t=$s['timers'][$key]??null;
+            if(!is_int($req['target']??null)||!active($t,$n)||$t['down']||$t['target']!==$req['target'])return false;
+            // Re-uploading the request cannot undo a later explicit opt-out.
+            if(isset($t['seasonal']))return $t['seasonal']===true;
+            if(($t['theme']??'')==='seasonal'&&isset(THEMES[$req['fallback']??'']))
+                $s['timers'][$key]['theme']=$req['fallback'];
+            $s['timers'][$key]['seasonal']=true;
+            return true;
+        });
+        rename($path,__DIR__.($ok?'/seasonal-enabled.json':'/seasonal-skipped.json'));
+    }catch(Throwable $e){echo "Seasonal request pending. Check file and storage.\n";}
+}
 function syncCommands($cfg,$request){
     // A fresh application has no existing commands. Upsert only this bot's definitions.
     $new=configCommands();
@@ -181,6 +201,7 @@ if(realpath($_SERVER['SCRIPT_FILENAME'])===__FILE__){
     if(!flock($lock,LOCK_EX|LOCK_NB))exit;
     $cfg=config();
     if(!$cfg['live'])exit("Setup mode. No Discord changes.\n");
+    enableSeasonalOnce(nowms());
     tick(fn($method,$path,$body=null)=>api($cfg,$method,$path,$body),nowms());
     $request=fn($method,$route,$body=null)=>discordRequest($cfg,$method,$route,$body);
     syncCommands($cfg,$request);

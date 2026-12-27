@@ -48,7 +48,7 @@ function tierColor($m){return STREAK_TIERS[tierAt($m)][1];}
 function timerColor($t,$n){
     $theme=displayTheme($t,$n);
     if(isset(HOLIDAYS[$theme]))return HOLIDAYS[$theme][1];
-    if(($t['theme']??'')==='burgundy')return 0xA32850;
+    if($theme==='burgundy')return 0xA32850;
     return $t['down']?0x7385ff:tierColor(calendarInfo($t,$n)[0]);
 }
 function upgradeLines($t,$m,$actual,$early){
@@ -112,7 +112,7 @@ function helpGuide($commands){
         $groups[$group][]=$icon.' /'.$name.' — '.$desc;
     }
     $s="👥 Public reply · 🔒 Private reply · 🔑 Keyholder only (private)\nChanges to the dashboard and scheduled announcements remain visible in the channel.\n\n**Everyone**\n".implode("\n",$groups[0])."\n\n**Manage Server**\n".implode("\n",$groups[1])."\n\n**Assigned keyholder**\n".implode("\n",$groups[2]);
-    $s.="\n\n**Dashboard**\nButtons reply privately. Only the assigned keyholder can change a countdown with Reward or Punishment. Use /streakstyle to set @members, titles and themes.";
+    $s.="\n\n**Dashboard**\nButtons reply privately. Only the assigned keyholder can change a countdown with Reward or Punishment. Use /streakstyle to set @members, titles and themes. Turn on seasonal for holiday colors that revert to your theme after each holiday (Eastern time).";
     $s.="\n\n**Messages**\nUse a Discord @mention for the keyholder. Omit message to read, or enter clear to remove. Envelopes and anniversaries post at 2 PM Eastern. Use YYYY-MM-DD for envelopes.";
     $s.="\n\n**Achievements**\nBronze, Silver, Gold and Platinum at months 1–4. Diamond I–III at 6, 9 and 12. Day awards at 100, 365 and 1,000. Lifetime awards at 100, 365 and every 500 days.";
     return privateCard($s,'📖 Timekeeper · '.count($commands).' commands');

@@ -386,10 +386,6 @@
             "value": "burgundy"
           },
           {
-            "name": "Seasonal (automatic)",
-            "value": "seasonal"
-          },
-          {
             "name": "Valentine’s Day",
             "value": "valentine"
           },
@@ -402,6 +398,12 @@
             "value": "newyear"
           }
         ]
+      },
+      {
+        "name": "seasonal",
+        "type": 5,
+        "description": "Switch to holiday themes on Eastern dates, then return to your saved theme",
+        "required": false
       },
       {
         "type": 3,
@@ -827,10 +829,6 @@
             "value": "burgundy"
           },
           {
-            "name": "Seasonal (automatic)",
-            "value": "seasonal"
-          },
-          {
             "name": "Valentine’s Day",
             "value": "valentine"
           },
@@ -843,6 +841,12 @@
             "value": "newyear"
           }
         ]
+      },
+      {
+        "name": "seasonal",
+        "type": 5,
+        "description": "Switch to holiday themes on Eastern dates, then return to your saved theme",
+        "required": false
       },
       {
         "type": 3,
@@ -1125,10 +1129,6 @@
           {
             "name": "Burgundy & Gold",
             "value": "burgundy"
-          },
-          {
-            "name": "Seasonal (automatic)",
-            "value": "seasonal"
           },
           {
             "name": "Valentine’s Day",
