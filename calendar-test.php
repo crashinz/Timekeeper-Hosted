@@ -2,7 +2,7 @@
 // Exercise backup restore and command registration only in a temporary directory.
 $dir=sys_get_temp_dir().'/streakbot-'.bin2hex(random_bytes(8));
 mkdir($dir,0700);
-foreach(['cron.php','core.php','storage.php','commands.json','features.php','enhancements.php','keepsakes.php','extras.php'] as $f)copy(__DIR__.'/streakbot/'.$f,$dir.'/'.$f);
+foreach(['cron.php','core.php','storage.php','commands.json','features.php','enhancements.php','keepsakes.php','extras.php','calendar.php'] as $f)copy(__DIR__.'/streakbot/'.$f,$dir.'/'.$f);
 require $dir.'/cron.php';
 function expect($ok,$label){if(!$ok)throw new Exception($label);}
 function stamp($date){return strtotime($date.' America/New_York')*1000;}
@@ -125,6 +125,46 @@ try{
     $sample=$s['timers']['sample'];
     expect(str_contains(timerDetail($sample,$n),'Locked since')&&str_contains(timerDetail($sample,$n),'Tester'),'lock theme');
     expect($invoke('streakcalendar',$name)['data']['flags']===64,'private calendar');
+    $checkPng=function($response,$q){
+        $calendar=$response['calendar'];
+        unset($response['calendar']);
+        [$msg,$png,$file]=calendarUpload($response,$calendar);
+        expect($msg['type']===($q===0?4:7)&&($q!==0||$msg['data']['flags']===64),'private PNG callback');
+        expect($file==='calendar-2024-q'.($q+1).'.png'&&$msg['data']['embeds'][0]['image']['url']==='attachment://'.$file,'quarter image link');
+        expect(getimagesizefromstring($png)[0]===630&&strlen($png)<500000&&count($calendar['months'])===3,'valid calendar PNG');
+    };
+    $firstPage=$invoke('streakdays',$name+['year'=>2024],false);
+    $checkPng($firstPage,0);
+    $grid=$invoke('streakdays',$name+['year'=>2024],false)['data'];
+    $days=$grid['embeds'][0]['description'];
+    $buttons=$grid['components'][0]['components'];
+    expect(count($buttons)===4&&$buttons[0]['disabled'],'calendar navigation');
+    foreach([1,2,3] as $q){
+        $interaction=['type'=>3,'guild_id'=>$cfg['server'],'channel_id'=>$cfg['channel'],'member'=>['user'=>['id'=>'123456789012345678']],
+            'message'=>['flags'=>64],'data'=>['custom_id'=>$buttons[$q]['custom_id']]];
+        $page=respond($s,$interaction,$cfg,$n);
+        $checkPng($page,$q);
+        $body=$page['data']['embeds'][0]['description'];
+        expect($page['type']===7&&units($body)<1600&&$page['data']['components'][0]['components'][$q]['disabled'],'private calendar page');
+        $days.=$body;
+    }
+    expect(str_contains($days,'**August**')&&str_contains($days,'**December**'),'calendar through December');
+    expect($grid['flags']===64&&preg_match_all('/[🟩⬛⬜🟨🟦][0-9]{2}/u',$days)===366,'numbered private leap year');
+    expect(str_contains($days,"  Sa\n    ⬜01⬜02⬜03⬜04⬜05⬜06\n⬜07")&&str_contains($days,"⬜29\n```\n\n**March**"),'weekday alignment and leap day');
+    $runs=[];
+    foreach(['2026-01-01','2026-01-03'] as $date)$runs[]=['start'=>stamp($date),'end'=>stamp($date)+DAY,'ms'=>DAY,'status'=>'Imported'];
+    $days=dayGrid($sample,$runs,2026,stamp('2026-01-04'))['data']['embeds'][0]['description'];
+    foreach([1,2,3] as $q)$days.=dayGrid($sample,$runs,2026,stamp('2026-01-04'),$q)['data']['embeds'][0]['description'];
+    expect(str_contains($days,"🟨01⬛02🟨03\n🟦04")&&preg_match_all('/[🟩⬛⬜🟨🟦][0-9]{2}/u',$days)===365,'numbered statuses and week wrap');
+    $now=stamp('2026-01-09 15:00');
+    $live=fixture('2026-01-07 09:00');
+    $live['history']=[['end'=>stamp('2026-01-05 00:00'),'ms'=>3*DAY]];
+    $renderDays=fn($timer,$at)=>dayGrid($timer,runsForDisplay($timer,$at),2026,$at)['data']['embeds'][0]['description'];
+    $grid=$renderDays($live,$now);
+    expect(str_contains($grid,"⬜01🟨02🟩03\n🟩04🟨05⬛06🟨07🟩08🟦09⬜10")&&str_contains($grid,'Today · Jan 9 · Locked'),'midnight end, gap, and active day');
+    expect(str_contains($renderDays($live,stamp('2026-01-07 10:00')),'Today · Jan 7 · Transition day'),'today preserves transition label');
+    $live['pausedAt']=stamp('2026-01-08 10:00');
+    expect(str_contains($renderDays($live,$now),'🟨07🟩08🟦09'),'pause is not a completed run');
     $invoke('stopstreak',$name);
     $invoke('undostop',$name);
     expect(recordMs($s['timers']['sample'])===50*DAY,'undo with legacy');

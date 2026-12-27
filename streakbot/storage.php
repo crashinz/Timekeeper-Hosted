@@ -52,18 +52,40 @@ function interaction($i,$cfg){
         }
         return $out;
     });
+    if(isset($response['calendar'])){
+        $calendar=$response['calendar'];
+        unset($response['calendar']);
+        if(empty($i['token']))return $response;
+        if($response['type']===7)$response['data']['attachments']=[];
+        try{
+            [$message,$bytes,$filename]=calendarUpload($response,$calendar);
+            return deliverAttachment($i,$message,$bytes,$filename,'image/png',$response);
+        }catch(Throwable $e){return $response;}
+    }
     if(!isset($response['csv']))return $response;
-    // The callback API accepts multipart attachments. Keep all bytes in memory.
     $csv=$response['csv'];unset($response['csv']);
-    $response['data']['attachments']=[['id'=>0,'filename'=>'streaks.csv']];
+    return deliverAttachment($i,$response,$csv,'streaks.csv','text/csv');
+}
+function calendarUpload($message,$calendar){
+    require_once __DIR__.'/calendar.php';
+    $png=calendarPng($calendar['months'],$calendar['theme'],$calendar['quarter']);
+    $filename='calendar-'.$calendar['year'].'-q'.($calendar['quarter']+1).'.png';
+    $embed=&$message['data']['embeds'][0];
+    $embed['description']=$calendar['summary'];
+    $embed['image']=['url'=>'attachment://'.$filename];
+    return [$message,$png,$filename];
+}
+function deliverAttachment($i,$response,$bytes,$filename,$mime,$fallback=null){
+    // Send the attachment only to Discord as part of the interaction response.
+    $response['data']['attachments']=[['id'=>0,'filename'=>$filename]];
     $payload=['payload_json'=>json_encode($response,JSON_THROW_ON_ERROR),
-        'files[0]'=>new CURLStringFile($csv,'streaks.csv','text/csv')];
+        'files[0]'=>new CURLStringFile($bytes,$filename,$mime)];
     $url='https://discord.com/api/v10/interactions/'.rawurlencode($i['id']).'/'.rawurlencode($i['token']).'/callback';
     $ch=curl_init($url);
     curl_setopt_array($ch,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_POSTFIELDS=>$payload,CURLOPT_TIMEOUT_MS=>2300,CURLOPT_CONNECTTIMEOUT_MS=>1300]);
     curl_exec($ch);
     $code=curl_getinfo($ch,CURLINFO_RESPONSE_CODE);
-    if($code<200||$code>=300)return quiet('CSV delivery failed. Check Attach Files permission or try one streak.');
+    if($code<200||$code>=300)return $fallback??quiet('CSV delivery failed. Check Attach Files permission or try one streak.');
     http_response_code(202);
     exit;
 }
